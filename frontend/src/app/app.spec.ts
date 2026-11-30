@@ -116,6 +116,36 @@ describe('App Component', () => {
     expect(app.showNewTaskModal()).toBe(true);
   });
 
+  describe('Task title search highlighting', () => {
+    const title = '<b>R&D</b> and r&d';
+
+    beforeEach(() => {
+      spyOn(service, 'getProjects').and.returnValue(of([sampleProject]));
+      app.selectedProjectId.set(sampleProject.id);
+      app.tasks.set([{ ...sampleTodoTask, title }]);
+    });
+
+    it('renders a title as literal text with a blank query', () => {
+      app.searchQuery.set(' ');
+      fixture.detectChanges();
+
+      const heading = fixture.nativeElement.querySelector('.task-title') as HTMLElement;
+      expect(heading.textContent).toBe(title);
+      expect(heading.childElementCount).toBe(0);
+    });
+
+    it('marks each case-insensitive match and renders the rest as literal text', () => {
+      app.searchQuery.set('r&d');
+      fixture.detectChanges();
+
+      const heading = fixture.nativeElement.querySelector('.task-title') as HTMLElement;
+      const matches = Array.from(heading.querySelectorAll('mark.search-highlight'));
+      expect(heading.textContent).toBe(title);
+      expect(matches.map(match => match.textContent)).toEqual(['R&D', 'r&d']);
+      expect(heading.childElementCount).toBe(matches.length);
+    });
+  });
+
   describe('Drag and Drop Functionality', () => {
     beforeEach(() => {
       app.projects.set([sampleProject]);
