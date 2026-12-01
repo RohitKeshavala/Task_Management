@@ -17,6 +17,17 @@ export interface Project {
   updatedAt: string;
 }
 
+export interface ProjectStats {
+  projectId: string;
+  totalTasks: number;
+  todoCount: number;
+  inProgressCount: number;
+  doneCount: number;
+  highPriorityCount: number;
+  overdueCount: number;
+  completionRate: number;
+}
+
 export interface Tag {
   id: string;
   name: string;

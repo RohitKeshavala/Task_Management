@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import {
   Project,
+  ProjectStats,
   Task,
   CreateProjectDto,
   CreateTaskDto,
@@ -154,6 +155,10 @@ export class TaskFlowService {
 
   getProject(id: string): Observable<Project> {
     return this.http.get<Project>(`${this.apiUrl}/projects/${id}`);
+  }
+
+  getProjectStats(id: string): Observable<ProjectStats> {
+    return this.http.get<ProjectStats>(`${this.apiUrl}/projects/${id}/stats`);
   }
 
   createProject(dto: CreateProjectDto): Observable<Project> {

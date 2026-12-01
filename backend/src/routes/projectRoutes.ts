@@ -29,6 +29,21 @@ projectRouter.get('/:id', (req: Request, res: Response, next: NextFunction) => {
   }
 });
 
+// GET project task statistics
+projectRouter.get('/:id/stats', (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = String(req.params.id);
+    const stats = ProjectService.getStats(id);
+    if (!stats) {
+      res.status(404).json({ error: `Project with ID ${id} not found` });
+      return;
+    }
+    res.json(stats);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST create project
 projectRouter.post('/', requireRole(['ADMIN', 'MEMBER']), (req: Request, res: Response, next: NextFunction) => {
   try {
