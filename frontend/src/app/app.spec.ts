@@ -1,10 +1,10 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { App, formatDateToISO } from './app';
 import { TaskFlowService } from './services/taskflow.service';
-import { Task, Project } from './models/taskflow.model';
+import { Task, Project, ProjectStats } from './models/taskflow.model';
 
 describe('App Component', () => {
   let fixture: ComponentFixture<App>;
@@ -114,6 +114,71 @@ describe('App Component', () => {
     expect(app.showNewTaskModal()).toBe(false);
     app.showNewTaskModal.set(true);
     expect(app.showNewTaskModal()).toBe(true);
+  });
+
+  describe('Project statistics at local midnight', () => {
+    const priorStats: ProjectStats = {
+      projectId: sampleProject.id,
+      totalTasks: 1,
+      todoCount: 1,
+      inProgressCount: 0,
+      doneCount: 0,
+      highPriorityCount: 0,
+      overdueCount: 0,
+      completionRate: 0,
+    };
+    const currentStats = { ...priorStats, overdueCount: 1 };
+    let pendingStats: Subject<ProjectStats>;
+    let getStatsSpy: jasmine.Spy<TaskFlowService['getProjectStats']>;
+
+    beforeEach(() => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate(new Date(2026, 10, 30, 23, 59, 59, 900));
+      pendingStats = new Subject<ProjectStats>();
+      spyOn(service, 'getProjects').and.returnValue(of([sampleProject]));
+      spyOn(service, 'getTasks').and.returnValue(of([]));
+      spyOn(service, 'getTags').and.returnValue(of([]));
+      getStatsSpy = spyOn(service, 'getProjectStats').and.returnValues(of(priorStats), pendingStats);
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      fixture.destroy();
+      jasmine.clock().uninstall();
+    });
+
+    it('clears yesterday’s stats at local midnight and displays the new counts when loaded', () => {
+      expect(getStatsSpy).toHaveBeenCalledOnceWith(sampleProject.id, '2026-11-30');
+      jasmine.clock().tick(99);
+      expect(app.projectStats()).toEqual(priorStats);
+      jasmine.clock().tick(1);
+      expect(getStatsSpy).toHaveBeenCalledWith(sampleProject.id, '2026-12-01');
+      expect(app.projectStats()).toBeNull();
+      pendingStats.next(currentStats);
+      expect(app.projectStats()).toEqual(currentStats);
+    });
+
+    it('checks the date on tab resume without requesting the same day twice', () => {
+      spyOnProperty(document, 'visibilityState').and.returnValue('visible');
+      jasmine.clock().mockDate(new Date(2026, 11, 2, 9));
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+      expect(getStatsSpy).toHaveBeenCalledWith(sampleProject.id, '2026-12-02');
+      expect(getStatsSpy).toHaveBeenCalledTimes(2);
+      expect(app.projectStats()).toBeNull();
+    });
+
+    it('rejects a prior-date response that arrives before the midnight callback', () => {
+      const oldRequest = new Subject<ProjectStats>();
+      getStatsSpy.and.returnValues(oldRequest, pendingStats);
+      app.loadProjectStats(sampleProject.id, false);
+      jasmine.clock().mockDate(new Date(2026, 11, 1, 0, 0, 1));
+      oldRequest.next(priorStats);
+      expect(getStatsSpy).toHaveBeenCalledWith(sampleProject.id, '2026-12-01');
+      expect(app.projectStats()).toBeNull();
+      pendingStats.next(currentStats);
+      expect(app.projectStats()).toEqual(currentStats);
+    });
   });
 
   describe('Drag and Drop Functionality', () => {

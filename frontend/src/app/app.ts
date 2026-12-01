@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular/core';
+import { Component, NgZone, OnInit, OnDestroy, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TaskFlowService } from './services/taskflow.service';
@@ -52,6 +52,7 @@ export function formatDateToISO(d: Date): string {
 })
 export class App implements OnInit, OnDestroy {
   private service = inject(TaskFlowService);
+  private zone = inject(NgZone);
 
   // Active Role & Permission State
   activeRole = this.service.activeRole;
@@ -68,6 +69,8 @@ export class App implements OnInit, OnDestroy {
   selectedProjectId = signal<string>('');
   projectStats = signal<ProjectStats | null>(null);
   private statsRequestToken = 0;
+  private statsLocalDate: string | null = null;
+  private statsMidnightTimer?: ReturnType<typeof setTimeout>;
   tasks = signal<Task[]>([]);
   allTags = signal<Tag[]>([]);
   selectedTagFilter = signal<string>('');
@@ -266,6 +269,12 @@ export class App implements OnInit, OnDestroy {
     }
   };
 
+  private onStatsResume = (): void => {
+    if (document.visibilityState === 'visible') {
+      this.checkStatsDate();
+    }
+  };
+
   ngOnInit(): void {
     this.initTheme();
     if (!this.service.isAuthenticated()) {
@@ -276,10 +285,17 @@ export class App implements OnInit, OnDestroy {
 
     // Global keyboard listener for search quick focus (Ctrl+K / Cmd+K)
     window.addEventListener('keydown', this.keydownListener);
+    document.addEventListener('visibilitychange', this.onStatsResume);
+    window.addEventListener('focus', this.onStatsResume);
+    this.checkStatsDate();
   }
 
   ngOnDestroy(): void {
     window.removeEventListener('keydown', this.keydownListener);
+    document.removeEventListener('visibilitychange', this.onStatsResume);
+    window.removeEventListener('focus', this.onStatsResume);
+    clearTimeout(this.statsMidnightTimer);
+    this.statsRequestToken++;
   }
 
   initTheme(): void {
@@ -384,29 +400,54 @@ export class App implements OnInit, OnDestroy {
     this.loadProjectStats(id);
   }
 
+  private checkStatsDate(): void {
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    clearTimeout(this.statsMidnightTimer);
+    this.zone.runOutsideAngular(() => {
+      this.statsMidnightTimer = setTimeout(
+        () => this.zone.run(() => this.checkStatsDate()),
+        nextMidnight.getTime() - now.getTime(),
+      );
+    });
+
+    const projectId = this.selectedProjectId();
+    if (projectId && this.statsLocalDate !== formatDateToISO(now)) {
+      this.loadProjectStats(projectId);
+    }
+  }
+
   loadProjectStats(projectId: string, clearBeforeLoad = true): void {
     const requestToken = ++this.statsRequestToken;
     if (!projectId) {
       this.projectStats.set(null);
       return;
     }
-    if (clearBeforeLoad) {
+    const localDate = formatDateToISO(new Date());
+    const shouldClear = clearBeforeLoad || this.statsLocalDate !== localDate;
+    this.statsLocalDate = localDate;
+    if (shouldClear) {
       this.projectStats.set(null);
     }
 
-    const localDate = formatDateToISO(new Date());
+    const isCurrentRequest = (): boolean => {
+      if (requestToken !== this.statsRequestToken || this.selectedProjectId() !== projectId) {
+        return false;
+      }
+      if (localDate !== formatDateToISO(new Date())) {
+        this.checkStatsDate();
+        return false;
+      }
+      return true;
+    };
+
     this.service.getProjectStats(projectId, localDate).subscribe({
       next: (stats) => {
-        if (requestToken !== this.statsRequestToken || this.selectedProjectId() !== projectId) {
-          return;
-        }
-        this.projectStats.set(stats);
+        if (isCurrentRequest()) this.projectStats.set(stats);
       },
       error: (err) => {
-        if (requestToken !== this.statsRequestToken || this.selectedProjectId() !== projectId) {
-          return;
-        }
-        if (clearBeforeLoad) {
+        if (!isCurrentRequest()) return;
+        if (shouldClear) {
           this.projectStats.set(null);
         }
         console.warn('Could not load project stats:', err);
