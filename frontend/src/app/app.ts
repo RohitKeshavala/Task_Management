@@ -447,6 +447,7 @@ export class App implements OnInit, OnDestroy {
       },
       error: (err) => {
         if (!isCurrentRequest()) return;
+        this.statsLocalDate = null;
         if (shouldClear) {
           this.projectStats.set(null);
         }

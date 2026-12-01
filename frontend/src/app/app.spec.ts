@@ -168,6 +168,34 @@ describe('App Component', () => {
       expect(app.projectStats()).toBeNull();
     });
 
+    it('retries a failed date refresh on focus and skips refreshes after success', () => {
+      spyOnProperty(document, 'visibilityState').and.returnValue('visible');
+      spyOn(console, 'warn');
+      jasmine.clock().tick(100);
+      pendingStats.error(new Error('Stats unavailable'));
+      getStatsSpy.and.returnValue(of(currentStats));
+
+      window.dispatchEvent(new Event('focus'));
+      expect(getStatsSpy.calls.mostRecent().args).toEqual([sampleProject.id, '2026-12-01']);
+      expect(getStatsSpy).toHaveBeenCalledTimes(3);
+      expect(app.projectStats()).toEqual(currentStats);
+
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(getStatsSpy).toHaveBeenCalledTimes(3);
+    });
+
+    it('does not retry when an older request fails after a newer refresh succeeds', () => {
+      spyOnProperty(document, 'visibilityState').and.returnValue('visible');
+      jasmine.clock().tick(100);
+      getStatsSpy.and.returnValue(of(currentStats));
+      app.loadProjectStats(sampleProject.id);
+
+      pendingStats.error(new Error('Older request failed'));
+      window.dispatchEvent(new Event('focus'));
+      expect(getStatsSpy).toHaveBeenCalledTimes(3);
+      expect(app.projectStats()).toEqual(currentStats);
+    });
+
     it('rejects a prior-date response that arrives before the midnight callback', () => {
       const oldRequest = new Subject<ProjectStats>();
       getStatsSpy.and.returnValues(oldRequest, pendingStats);
