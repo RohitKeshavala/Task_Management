@@ -6,6 +6,14 @@ import { requireRole } from '../middleware/auth.js';
 export const projectRouter = Router();
 
 const StatsQuerySchema = z.object({
+  timeZone: z.string().max(100).transform((value, ctx) => {
+    try {
+      return new Intl.DateTimeFormat('en', { timeZone: value, calendar: 'iso8601', year: 'numeric', month: '2-digit', day: '2-digit' });
+    } catch {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'timeZone must be valid' });
+      return z.NEVER;
+    }
+  }).optional(),
   localDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'localDate must be in YYYY-MM-DD format')
@@ -50,10 +58,8 @@ projectRouter.get('/:id', (req: Request, res: Response, next: NextFunction) => {
 projectRouter.get('/:id/stats', (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = String(req.params.id);
-    const { localDate } = StatsQuerySchema.parse({
-      localDate: typeof req.query.localDate === 'string' ? req.query.localDate : undefined,
-    });
-    const stats = ProjectService.getStats(id, localDate);
+    const { localDate, timeZone } = StatsQuerySchema.parse(req.query);
+    const stats = ProjectService.getStats(id, localDate, timeZone);
     if (!stats) {
       res.status(404).json({ error: `Project with ID ${id} not found` });
       return;

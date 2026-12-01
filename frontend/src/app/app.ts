@@ -69,7 +69,7 @@ export class App implements OnInit, OnDestroy {
   selectedProjectId = signal<string>('');
   projectStats = signal<ProjectStats | null>(null);
   private statsRequestToken = 0;
-  private statsLocalDate: string | null = null;
+  private statsCalendarKey: string | null = null;
   private statsMidnightTimer?: ReturnType<typeof setTimeout>;
   tasks = signal<Task[]>([]);
   allTags = signal<Tag[]>([]);
@@ -412,9 +412,15 @@ export class App implements OnInit, OnDestroy {
     });
 
     const projectId = this.selectedProjectId();
-    if (projectId && this.statsLocalDate !== formatDateToISO(now)) {
+    if (projectId && this.statsCalendarKey !== this.statsCalendar(now).key) {
       this.loadProjectStats(projectId);
     }
+  }
+
+  private statsCalendar(now: Date) {
+    const localDate = formatDateToISO(now);
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return { localDate, timeZone, key: `${localDate}/${timeZone}` };
   }
 
   loadProjectStats(projectId: string, clearBeforeLoad = true): void {
@@ -423,9 +429,9 @@ export class App implements OnInit, OnDestroy {
       this.projectStats.set(null);
       return;
     }
-    const localDate = formatDateToISO(new Date());
-    const shouldClear = clearBeforeLoad || this.statsLocalDate !== localDate;
-    this.statsLocalDate = localDate;
+    const { localDate, timeZone, key } = this.statsCalendar(new Date());
+    const shouldClear = clearBeforeLoad || this.statsCalendarKey !== key;
+    this.statsCalendarKey = key;
     if (shouldClear) {
       this.projectStats.set(null);
     }
@@ -434,20 +440,20 @@ export class App implements OnInit, OnDestroy {
       if (requestToken !== this.statsRequestToken || this.selectedProjectId() !== projectId) {
         return false;
       }
-      if (localDate !== formatDateToISO(new Date())) {
+      if (key !== this.statsCalendar(new Date()).key) {
         this.checkStatsDate();
         return false;
       }
       return true;
     };
 
-    this.service.getProjectStats(projectId, localDate).subscribe({
+    this.service.getProjectStats(projectId, localDate, timeZone).subscribe({
       next: (stats) => {
         if (isCurrentRequest()) this.projectStats.set(stats);
       },
       error: (err) => {
         if (!isCurrentRequest()) return;
-        this.statsLocalDate = null;
+        this.statsCalendarKey = null;
         if (shouldClear) {
           this.projectStats.set(null);
         }

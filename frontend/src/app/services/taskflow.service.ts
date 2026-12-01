@@ -157,10 +157,13 @@ export class TaskFlowService {
     return this.http.get<Project>(`${this.apiUrl}/projects/${id}`);
   }
 
-  getProjectStats(id: string, localDate?: string): Observable<ProjectStats> {
+  getProjectStats(id: string, localDate?: string, timeZone?: string): Observable<ProjectStats> {
     let params = new HttpParams();
     if (localDate) {
       params = params.set('localDate', localDate);
+    }
+    if (timeZone) {
+      params = params.set('timeZone', timeZone);
     }
     return this.http.get<ProjectStats>(`${this.apiUrl}/projects/${id}/stats`, { params });
   }

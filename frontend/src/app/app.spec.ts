@@ -117,6 +117,7 @@ describe('App Component', () => {
   });
 
   describe('Project statistics at local midnight', () => {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const priorStats: ProjectStats = {
       projectId: sampleProject.id,
       totalTasks: 1,
@@ -148,11 +149,11 @@ describe('App Component', () => {
     });
 
     it('clears yesterday’s stats at local midnight and displays the new counts when loaded', () => {
-      expect(getStatsSpy).toHaveBeenCalledOnceWith(sampleProject.id, '2026-11-30');
+      expect(getStatsSpy).toHaveBeenCalledOnceWith(sampleProject.id, '2026-11-30', timeZone);
       jasmine.clock().tick(99);
       expect(app.projectStats()).toEqual(priorStats);
       jasmine.clock().tick(1);
-      expect(getStatsSpy).toHaveBeenCalledWith(sampleProject.id, '2026-12-01');
+      expect(getStatsSpy).toHaveBeenCalledWith(sampleProject.id, '2026-12-01', timeZone);
       expect(app.projectStats()).toBeNull();
       pendingStats.next(currentStats);
       expect(app.projectStats()).toEqual(currentStats);
@@ -163,7 +164,7 @@ describe('App Component', () => {
       jasmine.clock().mockDate(new Date(2026, 11, 2, 9));
       document.dispatchEvent(new Event('visibilitychange'));
       window.dispatchEvent(new Event('focus'));
-      expect(getStatsSpy).toHaveBeenCalledWith(sampleProject.id, '2026-12-02');
+      expect(getStatsSpy).toHaveBeenCalledWith(sampleProject.id, '2026-12-02', timeZone);
       expect(getStatsSpy).toHaveBeenCalledTimes(2);
       expect(app.projectStats()).toBeNull();
     });
@@ -176,7 +177,7 @@ describe('App Component', () => {
       getStatsSpy.and.returnValue(of(currentStats));
 
       window.dispatchEvent(new Event('focus'));
-      expect(getStatsSpy.calls.mostRecent().args).toEqual([sampleProject.id, '2026-12-01']);
+      expect(getStatsSpy.calls.mostRecent().args).toEqual([sampleProject.id, '2026-12-01', timeZone]);
       expect(getStatsSpy).toHaveBeenCalledTimes(3);
       expect(app.projectStats()).toEqual(currentStats);
 
@@ -202,7 +203,7 @@ describe('App Component', () => {
       app.loadProjectStats(sampleProject.id, false);
       jasmine.clock().mockDate(new Date(2026, 11, 1, 0, 0, 1));
       oldRequest.next(priorStats);
-      expect(getStatsSpy).toHaveBeenCalledWith(sampleProject.id, '2026-12-01');
+      expect(getStatsSpy).toHaveBeenCalledWith(sampleProject.id, '2026-12-01', timeZone);
       expect(app.projectStats()).toBeNull();
       pendingStats.next(currentStats);
       expect(app.projectStats()).toEqual(currentStats);

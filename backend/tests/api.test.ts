@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { getDatabase } from '../src/db/database.js';
 import { setupTestDatabase } from './setup.js';
 
 describe('TaskFlow API Integration Tests', () => {
@@ -52,6 +53,40 @@ describe('TaskFlow API Integration Tests', () => {
       const res = await request(app).get('/api/projects/proj-does-not-exist');
       expect(res.status).toBe(404);
     });
+
+    it.each([
+      ['America/Los_Angeles', '2026-12-01T07:59:59Z', 1, 0],
+      ['Asia/Tokyo', '2026-11-30T15:00:00Z', 0, 1],
+      ['America/Los_Angeles', '2026-12-01T08:00:00Z', 0, 0],
+      ['Asia/Tokyo', '2026-12-01', 0, 0],
+      ['America/Los_Angeles', '2026-12-01T00:00:00', 0, 0],
+      ['Asia/Tokyo', ' 2026-11-30 ', 1, 1],
+      ['Asia/Tokyo', '', 0, 1],
+    ])('counts %s due date %j by the viewer’s calendar', async (timeZone, dueDate, overdue, legacy) => {
+      // Insert an existing task so creation-time past-date validation is irrelevant.
+      getDatabase().prepare(`
+        INSERT INTO tasks (id, projectId, title, status, priority, dueDate, createdAt, updatedAt)
+        VALUES ('stats-task', 'test-proj-1', 'Stats task', 'TODO', 'HIGH', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      `).run(dueDate);
+
+      const endpoint = '/api/projects/test-proj-1/stats';
+      const localDate = '2026-12-01';
+      const viewerStats = await request(app).get(endpoint).query({ localDate, timeZone });
+      expect(viewerStats.status).toBe(200);
+      expect(viewerStats.body).toMatchObject({ totalTasks: 1, todoCount: 1, highPriorityCount: 1, overdueCount: overdue });
+
+      const legacyStats = await request(app).get(endpoint).query({ localDate });
+      expect(legacyStats.status).toBe(200);
+      expect(legacyStats.body.overdueCount).toBe(legacy);
+    });
+
+    it.each(['timeZone=Invalid/Zone', 'localDate=2026-02-30', 'timeZone=UTC&timeZone=Asia/Tokyo'])(
+      'rejects invalid project statistics parameters: %s',
+      async (query) => {
+        const res = await request(app).get(`/api/projects/test-proj-1/stats?${query}`);
+        expect(res.status).toBe(400);
+      }
+    );
 
     it('should delete project and cascade', async () => {
       const res = await request(app)
