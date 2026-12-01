@@ -67,6 +67,7 @@ export class App implements OnInit, OnDestroy {
   projects = signal<Project[]>([]);
   selectedProjectId = signal<string>('');
   projectStats = signal<ProjectStats | null>(null);
+  private statsRequestToken = 0;
   tasks = signal<Task[]>([]);
   allTags = signal<Tag[]>([]);
   selectedTagFilter = signal<string>('');
@@ -383,20 +384,45 @@ export class App implements OnInit, OnDestroy {
     this.loadProjectStats(id);
   }
 
-  loadProjectStats(projectId: string): void {
+  loadProjectStats(projectId: string, clearBeforeLoad = true): void {
+    const requestToken = ++this.statsRequestToken;
+    if (!projectId) {
+      this.projectStats.set(null);
+      return;
+    }
+    if (clearBeforeLoad) {
+      this.projectStats.set(null);
+    }
+
     this.service.getProjectStats(projectId).subscribe({
       next: (stats) => {
+        if (requestToken !== this.statsRequestToken || this.selectedProjectId() !== projectId) {
+          return;
+        }
         this.projectStats.set(stats);
       },
       error: (err) => {
+        if (requestToken !== this.statsRequestToken || this.selectedProjectId() !== projectId) {
+          return;
+        }
+        if (clearBeforeLoad) {
+          this.projectStats.set(null);
+        }
         console.warn('Could not load project stats:', err);
       }
     });
   }
 
+  private refreshCurrentProjectStats(): void {
+    const projId = this.selectedProjectId();
+    if (projId) {
+      this.loadProjectStats(projId, false);
+    }
+  }
+
   getCompletionRateText(): string {
     const stats = this.projectStats();
-    if (!stats) return '0%';
+    if (!stats || !Number.isFinite(stats.completionRate)) return '0%';
     return `${stats.completionRate.toFixed(0)}%`;
   }
 
@@ -887,13 +913,10 @@ export class App implements OnInit, OnDestroy {
     }).subscribe({
       next: (created) => {
         this.projects.update(list => [created, ...list]);
-        this.selectedProjectId.set(created.id);
-        this.selectedTagFilter.set('');
-        this.selectedPriorityFilter.set('');
         this.newProjectName.set('');
         this.newProjectDescription.set('');
         this.showNewProjectModal.set(false);
-        this.loadTasks();
+        this.onProjectChange(created.id);
       },
       error: (err) => {
         this.showNotification({
@@ -940,6 +963,7 @@ export class App implements OnInit, OnDestroy {
           this.selectedPriorityFilter.set('');
           this.loadTasks();
         }
+        this.refreshCurrentProjectStats();
         this.newTaskTitle.set('');
         this.newTaskDescription.set('');
         this.newTaskPriority.set('MEDIUM');
@@ -972,6 +996,7 @@ export class App implements OnInit, OnDestroy {
     this.service.updateTaskStatus(task.id, newStatus).subscribe({
       next: (updated) => {
         this.tasks.update(list => list.map(t => t.id === updated.id ? updated : t));
+        this.refreshCurrentProjectStats();
       },
       error: (err) => {
         // Roll back optimistic update if request fails
@@ -1162,13 +1187,12 @@ export class App implements OnInit, OnDestroy {
           const remaining = this.projects().filter(p => p.id !== state.id);
           this.projects.set(remaining);
           if (remaining.length > 0) {
-            this.selectedProjectId.set(remaining[0].id);
-            this.selectedTagFilter.set('');
-            this.selectedPriorityFilter.set('');
-            this.loadTasks();
+            this.onProjectChange(remaining[0].id);
           } else {
+            this.statsRequestToken++;
             this.selectedProjectId.set('');
             this.tasks.set([]);
+            this.projectStats.set(null);
           }
           this.showNotification({
             type: 'success',
@@ -1193,6 +1217,7 @@ export class App implements OnInit, OnDestroy {
         next: () => {
           this.closeConfirmDialog();
           this.tasks.update(list => list.filter(t => t.id !== state.id));
+          this.refreshCurrentProjectStats();
           this.showNotification({
             type: 'success',
             title: 'Task Deleted',
