@@ -80,7 +80,7 @@ export class ProjectService {
         COALESCE(SUM(CASE WHEN status = 'IN_PROGRESS' THEN 1 ELSE 0 END), 0) AS inProgressCount,
         COALESCE(SUM(CASE WHEN status = 'DONE' THEN 1 ELSE 0 END), 0) AS doneCount,
         COALESCE(SUM(CASE WHEN priority = 'HIGH' THEN 1 ELSE 0 END), 0) AS highPriorityCount,
-        COALESCE(SUM(CASE WHEN dueDate IS NOT NULL AND dueDate < ? THEN 1 ELSE 0 END), 0) AS overdueCount
+        COALESCE(SUM(CASE WHEN status != 'DONE' AND dueDate IS NOT NULL AND dueDate < ? THEN 1 ELSE 0 END), 0) AS overdueCount
       FROM tasks
       WHERE projectId = ?
     `).get(today, projectId) as {
@@ -92,7 +92,9 @@ export class ProjectService {
       overdueCount: number;
     };
 
-    const completionRate = Math.round((row.doneCount / row.totalTasks) * 100);
+    const completionRate = row.totalTasks === 0
+      ? 0
+      : Math.round((row.doneCount / row.totalTasks) * 100);
 
     return {
       projectId,
