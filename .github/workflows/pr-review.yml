@@ -1,42 +1,42 @@
-name: Trigger AI PR Review
+name: AI Quality Gate
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
 
-# Ensure the workflow has write permissions to post reviews and comments to the PR
+concurrency:
+  group: ai-quality-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   pull-requests: write
   issues: write
 
 jobs:
-  ai-review:
-    name: Autonomous Code Review
-    runs-on: ubuntu-latest
-    steps:
-      # 1. Checkout caller repository code (the PR changes)
-      - name: Checkout Target Repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+  ai-quality-gate:
+    name: AI Quality Gate
 
-      # 2. Checkout your private review bot using read-only token
-      - name: Checkout Private Review Bot Engine
-        uses: actions/checkout@v4
-        with:
-          repository: RohitKeshavala/PR_Review_Bot
-          token: ${{ secrets.PR_BOT_READ_TOKEN }} # Secret stored in caller repo settings
-          path: .pr-bot-runner
-          ref: feat-bot-main
+    uses: Bhavya675/ai-quality-gate/.github/workflows/ai-quality-gate-reusable.yml@main
 
-      # 3. Run the review bot composite action directly from the cloned folder
-      - name: Run Review Bot
-        uses: ./.pr-bot-runner
-        with:
-          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          target-path: '.'
-          fail-on-changes: 'true'
+    with:
+      # This refers to the CENTRAL engine repository.
+      # Do not use the ShopDash PR base SHA here.
+      engine_ref: main
 
+      gemini_model: gemini-3.1-flash-lite
+      review_policy_version: '1.0.0'
 
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      REVIEW_STATE_SIGNING_SECRET: ${{ secrets.REVIEW_STATE_SIGNING_SECRET }}
+      # Required only if the central engine repository is private.
