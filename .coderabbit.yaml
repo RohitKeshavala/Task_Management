@@ -122,5 +122,7 @@ knowledge_base:
   code_guidelines:
     enabled: true
     filePatterns:
-      - ".agents/GEMINI.md"
-      - ".planning/codebase/CONVENTIONS.md"
+      - files: ".agents/GEMINI.md"
+        applyTo: "**"
+      - files: ".planning/codebase/CONVENTIONS.md"
+        applyTo: "**"
