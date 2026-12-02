@@ -1,8 +1,29 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
 import { ProjectService } from '../services/projectService.js';
 import { requireRole } from '../middleware/auth.js';
 
 export const projectRouter = Router();
+
+const ProjectIdParamSchema = z.object({
+  id: z.string().trim().min(1, 'Project ID is required'),
+});
+
+const StatsQuerySchema = z.object({
+  localDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'localDate must be in YYYY-MM-DD format')
+    .refine((val) => {
+      const [y, m, d] = val.split('-').map(Number);
+      const parsed = new Date(Date.UTC(y, m - 1, d));
+      return (
+        parsed.getUTCFullYear() === y &&
+        parsed.getUTCMonth() === m - 1 &&
+        parsed.getUTCDate() === d
+      );
+    }, 'localDate must be a valid calendar date')
+    .optional(),
+});
 
 // GET all projects
 projectRouter.get('/', (req: Request, res: Response, next: NextFunction) => {
@@ -32,8 +53,11 @@ projectRouter.get('/:id', (req: Request, res: Response, next: NextFunction) => {
 // GET project task statistics
 projectRouter.get('/:id/stats', (req: Request, res: Response, next: NextFunction) => {
   try {
-    const id = String(req.params.id);
-    const stats = ProjectService.getStats(id);
+    const { id } = ProjectIdParamSchema.parse(req.params);
+    const { localDate } = StatsQuerySchema.parse({
+      localDate: typeof req.query.localDate === 'string' ? req.query.localDate : undefined,
+    });
+    const stats = ProjectService.getStats(id, localDate);
     if (!stats) {
       res.status(404).json({ error: `Project with ID ${id} not found` });
       return;

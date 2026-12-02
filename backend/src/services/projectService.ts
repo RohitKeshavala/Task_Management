@@ -66,12 +66,12 @@ export class ProjectService {
     return result.changes > 0;
   }
 
-  static getStats(projectId: string): ProjectStats | null {
+  static getStats(projectId: string, localDate?: string): ProjectStats | null {
     const existing = this.getById(projectId);
     if (!existing) return null;
 
     const db = getDatabase();
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDate ?? new Date().toISOString().split('T')[0];
 
     const row = db.prepare(`
       SELECT
@@ -80,7 +80,7 @@ export class ProjectService {
         COALESCE(SUM(CASE WHEN status = 'IN_PROGRESS' THEN 1 ELSE 0 END), 0) AS inProgressCount,
         COALESCE(SUM(CASE WHEN status = 'DONE' THEN 1 ELSE 0 END), 0) AS doneCount,
         COALESCE(SUM(CASE WHEN priority = 'HIGH' THEN 1 ELSE 0 END), 0) AS highPriorityCount,
-        COALESCE(SUM(CASE WHEN status != 'DONE' AND dueDate IS NOT NULL AND dueDate < ? THEN 1 ELSE 0 END), 0) AS overdueCount
+        COALESCE(SUM(CASE WHEN status != 'DONE' AND dueDate IS NOT NULL AND substr(dueDate, 1, 10) < ? THEN 1 ELSE 0 END), 0) AS overdueCount
       FROM tasks
       WHERE projectId = ?
     `).get(today, projectId) as {

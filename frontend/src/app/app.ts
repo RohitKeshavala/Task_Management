@@ -394,7 +394,8 @@ export class App implements OnInit, OnDestroy {
       this.projectStats.set(null);
     }
 
-    this.service.getProjectStats(projectId).subscribe({
+    const localDate = formatDateToISO(new Date());
+    this.service.getProjectStats(projectId, localDate).subscribe({
       next: (stats) => {
         if (requestToken !== this.statsRequestToken || this.selectedProjectId() !== projectId) {
           return;
