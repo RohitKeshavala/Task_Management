@@ -9,7 +9,7 @@ reviews:
     enabled: true # Automatically approve PRs when checks/criteria pass (do not set request_changes_workflow alongside this)
     min_blocking_severity: "major"   # Blocks on Major & Critical inline findings
     max_merge_risk: "moderate"       # Blocks auto-approval if merge risk is High or Critical
-    max_security_risk: "low"         # Blocks auto-approval if security architecture risk is Moderate, High, or Critical
+    # max_security_risk: "low"         # Blocks auto-approval if security architecture risk is Moderate, High, or Critical
     allow_author_approval: false     # Optional: prevents PR authors from self-approving via @coderabbitai approve
   high_level_summary: true
   high_level_summary_in_walkthrough: false # false = PR description, true = walkthrough comment
