@@ -12,11 +12,31 @@ reviews:
     max_security_risk: "low"         # Blocks auto-approval if security architecture risk is Moderate, High, or Critical
     allow_author_approval: false     # Optional: prevents PR authors from self-approving via @coderabbitai approve
   high_level_summary: true
+  high_level_summary_in_walkthrough: false # false = PR description, true = walkthrough comment
   high_level_summary_placeholder: "@coderabbitai summary"
-  high_level_summary_instructions: >
-    Provide a concise bulleted summary of functional changes, highlighting
-    any REST API route changes, RBAC permission changes, SQLite schema updates,
-    or Angular signal/component updates.
+  high_level_summary_instructions: |
+    Organize the summary into the following scannable sections (omit any section with no relevant changes):
+
+    ### Overview
+    - 1-2 sentences summarizing the PR's goal and overall impact.
+
+    ### Backend & API
+    - Highlight new/modified REST endpoints, Zod schema validations, service logic, and task dependency/status guards.
+
+    ### RBAC & Security
+    - Call out `requireRole` middleware updates, JWT/auth changes, or HTTP 403 permission boundary changes.
+
+    ### Database
+    - Note SQLite schema changes, foreign keys, indexes, or seed/migration updates.
+
+    ### Frontend & UI
+    - Summarize Angular standalone component changes, signal (`signal`/`computed`) updates, service calls, and role-based UI guards.
+
+    ### Tests & Config
+    - List added/updated Vitest, Supertest, or Jasmine specs and any build/config updates.
+
+    ### Risks & Breaking Changes
+    - Flag any API contract changes, schema migration needs, or backward-compatibility concerns (omit if none).
   collapse_walkthrough: true
   review_status: true
   commit_status: true
@@ -25,7 +45,7 @@ reviews:
   sequence_diagrams: true
   assess_linked_issues: true
   related_issues: true
-  related_prs: true
+  related_prs: false
   suggested_labels: true
   auto_apply_labels: false
   suggested_reviewers: true
