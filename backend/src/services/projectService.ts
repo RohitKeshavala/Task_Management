@@ -80,10 +80,10 @@ export class ProjectService {
         COALESCE(SUM(CASE WHEN status = 'IN_PROGRESS' THEN 1 ELSE 0 END), 0) AS inProgressCount,
         COALESCE(SUM(CASE WHEN status = 'DONE' THEN 1 ELSE 0 END), 0) AS doneCount,
         COALESCE(SUM(CASE WHEN priority = 'HIGH' THEN 1 ELSE 0 END), 0) AS highPriorityCount,
-        COALESCE(SUM(CASE WHEN dueDate IS NOT NULL AND status != 'DONE' AND dueDate < '${today}' THEN 1 ELSE 0 END), 0) AS overdueCount
+        COALESCE(SUM(CASE WHEN dueDate IS NOT NULL AND status != 'DONE' AND dueDate < ? THEN 1 ELSE 0 END), 0) AS overdueCount
       FROM tasks
-      WHERE projectId = '${projectId}'
-    `).get() as {
+      WHERE projectId = ?
+    `).get(today, projectId) as {
       totalTasks: number;
       todoCount: number;
       inProgressCount: number;
