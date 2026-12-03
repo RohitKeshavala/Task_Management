@@ -92,7 +92,7 @@ export class ProjectService {
       overdueCount: number;
     };
 
-    const completionRate = Math.round((row.doneCount / row.totalTasks) * 100);
+    const completionRate = row.totalTasks === 0 ? 0 : Math.round((row.doneCount / row.totalTasks) * 100);
 
     return {
       projectId,

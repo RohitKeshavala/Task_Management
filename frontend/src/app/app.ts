@@ -894,6 +894,7 @@ export class App implements OnInit, OnDestroy {
         this.newProjectDescription.set('');
         this.showNewProjectModal.set(false);
         this.loadTasks();
+        this.loadProjectStats(created.id);
       },
       error: (err) => {
         this.showNotification({
@@ -950,6 +951,7 @@ export class App implements OnInit, OnDestroy {
         this.newTagName.set('');
         this.showCalendarPicker.set(false);
         this.showNewTaskModal.set(false);
+        this.loadProjectStats(projId);
       },
       error: (err) => {
         this.showNotification({
@@ -972,6 +974,9 @@ export class App implements OnInit, OnDestroy {
     this.service.updateTaskStatus(task.id, newStatus).subscribe({
       next: (updated) => {
         this.tasks.update(list => list.map(t => t.id === updated.id ? updated : t));
+        if (updated.projectId === this.selectedProjectId()) {
+          this.loadProjectStats(updated.projectId);
+        }
       },
       error: (err) => {
         // Roll back optimistic update if request fails
@@ -1166,9 +1171,11 @@ export class App implements OnInit, OnDestroy {
             this.selectedTagFilter.set('');
             this.selectedPriorityFilter.set('');
             this.loadTasks();
+            this.loadProjectStats(remaining[0].id);
           } else {
             this.selectedProjectId.set('');
             this.tasks.set([]);
+            this.projectStats.set(null);
           }
           this.showNotification({
             type: 'success',
@@ -1193,6 +1200,10 @@ export class App implements OnInit, OnDestroy {
         next: () => {
           this.closeConfirmDialog();
           this.tasks.update(list => list.filter(t => t.id !== state.id));
+          const projId = this.selectedProjectId();
+          if (projId) {
+            this.loadProjectStats(projId);
+          }
           this.showNotification({
             type: 'success',
             title: 'Task Deleted',
