@@ -64,6 +64,26 @@ export const UpdateProjectSchema = z.object({
   description: z.string().max(500).optional(),
 });
 
+export const ProjectIdParamSchema = z.object({
+  id: z.string().trim().min(1, 'Project ID is required').max(128),
+});
+
+export const ProjectStatsQuerySchema = z.object({
+  today: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'today must be in YYYY-MM-DD format')
+    .refine((val) => {
+      const [y, m, d] = val.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return (
+        dt.getUTCFullYear() === y &&
+        dt.getUTCMonth() === m - 1 &&
+        dt.getUTCDate() === d
+      );
+    }, 'today must be a valid calendar date')
+    .optional(),
+});
+
 export const CreateTaskSchema = z.object({
   projectId: z.string().min(1, 'Project ID is required'),
   title: z.string().min(1, 'Task title is required').max(200),

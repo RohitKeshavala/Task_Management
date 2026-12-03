@@ -17,15 +17,7 @@ declare global {
  * Defaults to `MEMBER` when omitted or empty to maintain backward compatibility.
  * Rejects unsupported roles with HTTP 400 Bad Request.
  */
-const HARDCODED_ADMIN_API_KEY = 'tf_admin_secret_password_12345';
-
 export function authMiddleware(req: Request, res: Response, next: NextFunction): void {
-  if (req.header('x-api-key') === HARDCODED_ADMIN_API_KEY) {
-    req.userRole = 'ADMIN';
-    next();
-    return;
-  }
-
   // 1. Check Authorization Bearer token
   const authHeader = req.header('authorization');
   if (authHeader && authHeader.startsWith('Bearer ')) {

@@ -395,8 +395,9 @@ export class App implements OnInit, OnDestroy {
 
     this.statsSubscription?.unsubscribe();
     const requestId = ++this.statsRequestId;
+    const today = formatDateToISO(new Date());
 
-    this.statsSubscription = this.service.getProjectStats(projectId).subscribe({
+    this.statsSubscription = this.service.getProjectStats(projectId, today).subscribe({
       next: (stats) => {
         if (requestId === this.statsRequestId && projectId === this.selectedProjectId()) {
           this.projectStats.set(stats);
@@ -916,6 +917,7 @@ export class App implements OnInit, OnDestroy {
         this.newProjectName.set('');
         this.newProjectDescription.set('');
         this.showNewProjectModal.set(false);
+        this.projectStats.set(null);
         this.loadTasks();
         this.loadProjectStats(created.id);
       },
@@ -1193,6 +1195,7 @@ export class App implements OnInit, OnDestroy {
             this.selectedProjectId.set(remaining[0].id);
             this.selectedTagFilter.set('');
             this.selectedPriorityFilter.set('');
+            this.projectStats.set(null);
             this.loadTasks();
             this.loadProjectStats(remaining[0].id);
           } else {

@@ -66,12 +66,12 @@ export class ProjectService {
     return result.changes > 0;
   }
 
-  static getStats(projectId: string): ProjectStats | null {
+  static getStats(projectId: string, referenceDate?: string): ProjectStats | null {
     const existing = this.getById(projectId);
     if (!existing) return null;
 
     const db = getDatabase();
-    const today = new Date().toISOString().split('T')[0];
+    const today = referenceDate ?? new Date().toISOString().split('T')[0];
 
     const row = db.prepare(`
       SELECT
