@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { TaskFlowService } from './services/taskflow.service';
 import { Project, ProjectStats, Task, TaskPriority, TaskStatus, Tag, UserRole, User } from './models/taskflow.model';
 import { ProfileComponent } from './components/profile/profile.component';
@@ -67,6 +68,8 @@ export class App implements OnInit, OnDestroy {
   projects = signal<Project[]>([]);
   selectedProjectId = signal<string>('');
   projectStats = signal<ProjectStats | null>(null);
+  private statsSubscription?: Subscription;
+  private statsRequestId = 0;
   tasks = signal<Task[]>([]);
   allTags = signal<Tag[]>([]);
   selectedTagFilter = signal<string>('');
@@ -279,6 +282,7 @@ export class App implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     window.removeEventListener('keydown', this.keydownListener);
+    this.statsSubscription?.unsubscribe();
   }
 
   initTheme(): void {
@@ -379,16 +383,35 @@ export class App implements OnInit, OnDestroy {
     this.selectedProjectId.set(id);
     this.selectedTagFilter.set('');
     this.selectedPriorityFilter.set('');
+    this.projectStats.set(null);
     this.loadTasks();
     this.loadProjectStats(id);
   }
 
   loadProjectStats(projectId: string): void {
-    this.service.getProjectStats(projectId).subscribe({
+    if (projectId !== this.selectedProjectId()) {
+      return;
+    }
+
+    this.statsSubscription?.unsubscribe();
+    const requestId = ++this.statsRequestId;
+
+    this.statsSubscription = this.service.getProjectStats(projectId).subscribe({
       next: (stats) => {
-        this.projectStats.set(stats);
+        if (requestId === this.statsRequestId && projectId === this.selectedProjectId()) {
+          this.projectStats.set(stats);
+        }
       },
       error: (err) => {
+        if (requestId === this.statsRequestId && projectId === this.selectedProjectId()) {
+          this.projectStats.set(null);
+          this.showNotification({
+            type: 'warning',
+            title: 'Statistics Refresh Failed',
+            message: 'Could not load up-to-date project statistics.',
+            durationMs: 5000
+          });
+        }
         console.warn('Could not load project stats:', err);
       }
     });
