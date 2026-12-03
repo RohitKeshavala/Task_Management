@@ -17,6 +17,17 @@ export interface Project {
   updatedAt: string;
 }
 
+export interface ProjectStats {
+  projectId: string;
+  totalTasks: number;
+  todoCount: number;
+  inProgressCount: number;
+  doneCount: number;
+  highPriorityCount: number;
+  overdueCount: number;
+  completionRate: number;
+}
+
 export interface Tag {
   id: string;
   name: string;
@@ -51,6 +62,26 @@ export const CreateProjectSchema = z.object({
 export const UpdateProjectSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   description: z.string().max(500).optional(),
+});
+
+export const ProjectIdParamSchema = z.object({
+  id: z.string().trim().min(1, 'Project ID is required').max(128),
+});
+
+export const ProjectStatsQuerySchema = z.object({
+  today: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'today must be in YYYY-MM-DD format')
+    .refine((val) => {
+      const [y, m, d] = val.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return (
+        dt.getUTCFullYear() === y &&
+        dt.getUTCMonth() === m - 1 &&
+        dt.getUTCDate() === d
+      );
+    }, 'today must be a valid calendar date')
+    .optional(),
 });
 
 export const CreateTaskSchema = z.object({

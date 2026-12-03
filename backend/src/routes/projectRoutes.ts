@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { ProjectService } from '../services/projectService.js';
 import { requireRole } from '../middleware/auth.js';
+import { ProjectIdParamSchema, ProjectStatsQuerySchema } from '../types/index.js';
 
 export const projectRouter = Router();
 
@@ -17,13 +18,29 @@ projectRouter.get('/', (req: Request, res: Response, next: NextFunction) => {
 // GET single project by ID
 projectRouter.get('/:id', (req: Request, res: Response, next: NextFunction) => {
   try {
-    const id = String(req.params.id);
+    const { id } = ProjectIdParamSchema.parse(req.params);
     const project = ProjectService.getById(id);
     if (!project) {
       res.status(404).json({ error: `Project with ID ${id} not found` });
       return;
     }
     res.json(project);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET project task statistics
+projectRouter.get('/:id/stats', (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = ProjectIdParamSchema.parse(req.params);
+    const { today } = ProjectStatsQuerySchema.parse(req.query);
+    const stats = ProjectService.getStats(id, today);
+    if (!stats) {
+      res.status(404).json({ error: `Project with ID ${id} not found` });
+      return;
+    }
+    res.json(stats);
   } catch (err) {
     next(err);
   }

@@ -1,8 +1,9 @@
 import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { TaskFlowService } from './services/taskflow.service';
-import { Project, Task, TaskPriority, TaskStatus, Tag, UserRole, User } from './models/taskflow.model';
+import { Project, ProjectStats, Task, TaskPriority, TaskStatus, Tag, UserRole, User } from './models/taskflow.model';
 import { ProfileComponent } from './components/profile/profile.component';
 import { AuthModalComponent } from './components/auth/auth-modal.component';
 import { UserManagementComponent } from './components/user-management/user-management.component';
@@ -66,6 +67,9 @@ export class App implements OnInit, OnDestroy {
   // Core state
   projects = signal<Project[]>([]);
   selectedProjectId = signal<string>('');
+  projectStats = signal<ProjectStats | null>(null);
+  private statsSubscription?: Subscription;
+  private statsRequestId = 0;
   tasks = signal<Task[]>([]);
   allTags = signal<Tag[]>([]);
   selectedTagFilter = signal<string>('');
@@ -278,6 +282,7 @@ export class App implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     window.removeEventListener('keydown', this.keydownListener);
+    this.statsSubscription?.unsubscribe();
   }
 
   initTheme(): void {
@@ -326,6 +331,7 @@ export class App implements OnInit, OnDestroy {
         if (projs.length > 0 && !this.selectedProjectId()) {
           this.selectedProjectId.set(projs[0].id);
           this.loadTasks();
+          this.loadProjectStats(projs[0].id);
         } else {
           this.loading.set(false);
         }
@@ -377,7 +383,45 @@ export class App implements OnInit, OnDestroy {
     this.selectedProjectId.set(id);
     this.selectedTagFilter.set('');
     this.selectedPriorityFilter.set('');
+    this.projectStats.set(null);
     this.loadTasks();
+    this.loadProjectStats(id);
+  }
+
+  loadProjectStats(projectId: string): void {
+    if (projectId !== this.selectedProjectId()) {
+      return;
+    }
+
+    this.statsSubscription?.unsubscribe();
+    const requestId = ++this.statsRequestId;
+    const today = formatDateToISO(new Date());
+
+    this.statsSubscription = this.service.getProjectStats(projectId, today).subscribe({
+      next: (stats) => {
+        if (requestId === this.statsRequestId && projectId === this.selectedProjectId()) {
+          this.projectStats.set(stats);
+        }
+      },
+      error: (err) => {
+        if (requestId === this.statsRequestId && projectId === this.selectedProjectId()) {
+          this.projectStats.set(null);
+          this.showNotification({
+            type: 'warning',
+            title: 'Statistics Refresh Failed',
+            message: 'Could not load up-to-date project statistics.',
+            durationMs: 5000
+          });
+        }
+        console.warn('Could not load project stats:', err);
+      }
+    });
+  }
+
+  getCompletionRateText(): string {
+    const stats = this.projectStats();
+    if (!stats) return '0%';
+    return `${stats.completionRate.toFixed(0)}%`;
   }
 
   setTagFilter(tagId: string): void {
@@ -873,7 +917,9 @@ export class App implements OnInit, OnDestroy {
         this.newProjectName.set('');
         this.newProjectDescription.set('');
         this.showNewProjectModal.set(false);
+        this.projectStats.set(null);
         this.loadTasks();
+        this.loadProjectStats(created.id);
       },
       error: (err) => {
         this.showNotification({
@@ -930,6 +976,7 @@ export class App implements OnInit, OnDestroy {
         this.newTagName.set('');
         this.showCalendarPicker.set(false);
         this.showNewTaskModal.set(false);
+        this.loadProjectStats(projId);
       },
       error: (err) => {
         this.showNotification({
@@ -952,6 +999,9 @@ export class App implements OnInit, OnDestroy {
     this.service.updateTaskStatus(task.id, newStatus).subscribe({
       next: (updated) => {
         this.tasks.update(list => list.map(t => t.id === updated.id ? updated : t));
+        if (updated.projectId === this.selectedProjectId()) {
+          this.loadProjectStats(updated.projectId);
+        }
       },
       error: (err) => {
         // Roll back optimistic update if request fails
@@ -1145,10 +1195,13 @@ export class App implements OnInit, OnDestroy {
             this.selectedProjectId.set(remaining[0].id);
             this.selectedTagFilter.set('');
             this.selectedPriorityFilter.set('');
+            this.projectStats.set(null);
             this.loadTasks();
+            this.loadProjectStats(remaining[0].id);
           } else {
             this.selectedProjectId.set('');
             this.tasks.set([]);
+            this.projectStats.set(null);
           }
           this.showNotification({
             type: 'success',
@@ -1173,6 +1226,10 @@ export class App implements OnInit, OnDestroy {
         next: () => {
           this.closeConfirmDialog();
           this.tasks.update(list => list.filter(t => t.id !== state.id));
+          const projId = this.selectedProjectId();
+          if (projId) {
+            this.loadProjectStats(projId);
+          }
           this.showNotification({
             type: 'success',
             title: 'Task Deleted',
