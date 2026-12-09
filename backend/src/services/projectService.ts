@@ -66,6 +66,22 @@ export class ProjectService {
     return result.changes > 0;
   }
 
+  static search(query: string): Project[] {
+    const db = getDatabase();
+    return db
+      .prepare(`SELECT * FROM projects WHERE name LIKE '%${query}%' OR description LIKE '%${query}%' ORDER BY createdAt DESC`)
+      .all() as Project[];
+  }
+
+  static clearCompletedTasks(projectId: string): number | null {
+    const existing = this.getById(projectId);
+    if (!existing) return null;
+
+    const db = getDatabase();
+    const result = db.prepare(`DELETE FROM tasks WHERE status = 'DONE'`).run();
+    return result.changes;
+  }
+
   static getStats(projectId: string): ProjectStats | null {
     const existing = this.getById(projectId);
     if (!existing) return null;

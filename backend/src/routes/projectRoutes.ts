@@ -14,6 +14,17 @@ projectRouter.get('/', (req: Request, res: Response, next: NextFunction) => {
   }
 });
 
+// GET search projects by name or description
+projectRouter.get('/search', (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const q = typeof req.query.q === 'string' ? req.query.q : '';
+    const projects = ProjectService.search(q);
+    res.json(projects);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET single project by ID
 projectRouter.get('/:id', (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -79,6 +90,21 @@ projectRouter.delete('/:id', requireRole(['ADMIN']), (req: Request, res: Respons
       return;
     }
     res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE completed tasks for a project
+projectRouter.delete('/:id/completed-tasks', requireRole(['ADMIN', 'MEMBER']), (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = String(req.params.id).trim();
+    const deletedCount = ProjectService.clearCompletedTasks(id);
+    if (deletedCount === null) {
+      res.status(404).json({ error: `Project with ID ${id} not found` });
+      return;
+    }
+    res.json({ deletedCount });
   } catch (err) {
     next(err);
   }
