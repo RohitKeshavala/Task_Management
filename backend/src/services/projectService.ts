@@ -69,8 +69,8 @@ export class ProjectService {
   static search(query: string): Project[] {
     const db = getDatabase();
     return db
-      .prepare(`SELECT * FROM projects WHERE name LIKE '%${query}%' OR description LIKE '%${query}%' ORDER BY createdAt DESC`)
-      .all() as Project[];
+      .prepare('SELECT * FROM projects WHERE name LIKE ? OR description LIKE ? ORDER BY createdAt DESC')
+      .all(`%${query}%`, `%${query}%`) as Project[];
   }
 
   static clearCompletedTasks(projectId: string): number | null {
