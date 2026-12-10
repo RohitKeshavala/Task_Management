@@ -78,7 +78,7 @@ export class ProjectService {
     if (!existing) return null;
 
     const db = getDatabase();
-    const result = db.prepare(`DELETE FROM tasks WHERE status = 'DONE'`).run();
+    const result = db.prepare(`DELETE FROM tasks WHERE projectId = ? AND status = 'DONE'`).run(projectId);
     return result.changes;
   }
 
