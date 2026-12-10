@@ -166,6 +166,8 @@
         <span class="stat-pill stat-todo">Todo: {{ todoTasks().length }}</span>
         <span class="stat-pill stat-prog">In Progress: {{ inProgressTasks().length }}</span>
         <span class="stat-pill stat-done">Done: {{ doneTasks().length }}</span>
+        <span class="stat-pill stat-done" *ngIf="projectStats()">Completion: {{ getCompletionRateText() }}</span>
+        <span class="stat-pill stat-total" *ngIf="projectStats() as stats">Overdue: {{ stats.overdueCount }}</span>
       </div>
     </div>
 

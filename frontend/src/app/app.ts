@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TaskFlowService } from './services/taskflow.service';
-import { Project, Task, TaskPriority, TaskStatus, Tag, UserRole, User } from './models/taskflow.model';
+import { Project, ProjectStats, Task, TaskPriority, TaskStatus, Tag, UserRole, User } from './models/taskflow.model';
 import { ProfileComponent } from './components/profile/profile.component';
 import { AuthModalComponent } from './components/auth/auth-modal.component';
 import { UserManagementComponent } from './components/user-management/user-management.component';
@@ -66,6 +66,7 @@ export class App implements OnInit, OnDestroy {
   // Core state
   projects = signal<Project[]>([]);
   selectedProjectId = signal<string>('');
+  projectStats = signal<ProjectStats | null>(null);
   tasks = signal<Task[]>([]);
   allTags = signal<Tag[]>([]);
   selectedTagFilter = signal<string>('');
@@ -326,6 +327,7 @@ export class App implements OnInit, OnDestroy {
         if (projs.length > 0 && !this.selectedProjectId()) {
           this.selectedProjectId.set(projs[0].id);
           this.loadTasks();
+          this.loadProjectStats(projs[0].id);
         } else {
           this.loading.set(false);
         }
@@ -378,6 +380,26 @@ export class App implements OnInit, OnDestroy {
     this.selectedTagFilter.set('');
     this.selectedPriorityFilter.set('');
     this.loadTasks();
+    this.loadProjectStats(id);
+  }
+
+  loadProjectStats(projectId: string): void {
+    this.service.getProjectStats(projectId).subscribe({
+      next: (stats) => {
+        if (stats.projectId === this.selectedProjectId()) {
+          this.projectStats.set(stats);
+        }
+      },
+      error: (err) => {
+        console.warn('Could not load project stats:', err);
+      }
+    });
+  }
+
+  getCompletionRateText(): string {
+    const stats = this.projectStats();
+    if (!stats || Number.isNaN(stats.completionRate)) return '0%';
+    return `${stats.completionRate.toFixed(0)}%`;
   }
 
   setTagFilter(tagId: string): void {

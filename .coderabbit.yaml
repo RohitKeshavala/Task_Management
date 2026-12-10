@@ -1,0 +1,148 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+language: "en-US"
+inheritance: true
+
+reviews:
+  profile: "assertive" # Use "chill" for fewer nitpicks once testing is complete
+  auto_approvals:
+    enabled: true # Automatically approve PRs when checks/criteria pass (do not set request_changes_workflow alongside this)
+    min_blocking_severity: "major"   # Blocks on Major & Critical inline findings
+    max_merge_risk: "moderate"       # Blocks auto-approval if merge risk is High or Critical
+    # max_security_risk: "low"         # Blocks auto-approval if security architecture risk is Moderate, High, or Critical
+    allow_author_approval: false     # Optional: prevents PR authors from self-approving via @coderabbitai approve
+  high_level_summary: true
+  high_level_summary_in_walkthrough: false # false = PR description, true = walkthrough comment
+  high_level_summary_placeholder: "@coderabbitai summary"
+  high_level_summary_instructions: |
+    Organize the summary into the following scannable sections (omit any section with no relevant changes):
+
+    ### Overview
+    - 1-2 sentences summarizing the PR's goal and overall impact.
+
+    ### Backend & API
+    - Highlight new/modified REST endpoints, Zod schema validations, service logic, and task dependency/status guards.
+
+    ### RBAC & Security
+    - Call out `requireRole` middleware updates, JWT/auth changes, or HTTP 403 permission boundary changes.
+
+    ### Database
+    - Note SQLite schema changes, foreign keys, indexes, or seed/migration updates.
+
+    ### Frontend & UI
+    - Summarize Angular standalone component changes, signal (`signal`/`computed`) updates, service calls, and role-based UI guards.
+
+    ### Tests & Config
+    - List added/updated Vitest, Supertest, or Jasmine specs and any build/config updates.
+
+    ### Risks & Breaking Changes
+    - Flag any API contract changes, schema migration needs, or backward-compatibility concerns (omit if none).
+  collapse_walkthrough: true
+  review_status: true
+  commit_status: true
+  fail_commit_status: true
+  changed_files_summary: true
+  sequence_diagrams: true
+  assess_linked_issues: true
+  related_issues: true
+  related_prs: false
+  suggested_labels: true
+  auto_apply_labels: false
+  suggested_reviewers: true
+  auto_assign_reviewers: false
+  poem: false
+
+  # Ignore build outputs, lockfiles, SQLite DBs, and GSD planning/agent metadata
+  path_filters:
+    - "!dist/**"
+    - "!**/dist/**"
+    - "!.angular/**"
+    - "!node_modules/**"
+    - "!**/node_modules/**"
+    - "!coverage/**"
+    - "!package-lock.json"
+    - "!**/package-lock.json"
+    - "!**/*.db"
+    - "!**/*.sqlite*"
+    - "!**/*.min.js"
+    - "!.planning/**"
+    - "!.agents/**"
+
+  # Path-specific review rules matching TaskFlow's actual structure
+  path_instructions:
+    - path: "backend/src/routes/**"
+      instructions: >
+        Verify RBAC middleware (requireRole) is applied to all mutating and
+        deleting endpoints (returning HTTP 403 Forbidden for unauthorized roles),
+        request payloads/params are validated with Zod, and errors are forwarded
+        to next(err) without leaking stack traces.
+
+    - path: "backend/src/services/**"
+      instructions: >
+        Check that all better-sqlite3 queries use parameterized bindings (no string
+        interpolation), multi-step writes use db.transaction(), edge cases like
+        division-by-zero / NaN / null / empty results are handled safely, and
+        task dependency DAG cycle checks and status guards are preserved.
+
+    - path: "backend/src/db/**"
+      instructions: >
+        Verify SQLite schema definitions enforce foreign key constraints,
+        appropriate indexes exist for filtered columns, and seed/migration
+        logic is idempotent.
+
+    - path: "backend/src/middleware/**"
+      instructions: >
+        Check JWT/auth token validation, strict role enforcement (ADMIN, MEMBER,
+        VIEWER), and centralized error mapping for ZodError, AppError, and SQLite
+        constraint violations.
+
+    - path: "backend/tests/**"
+      instructions: >
+        Verify Vitest + Supertest tests cover RBAC 403 boundary conditions,
+        400/404/409 error paths, and empty/edge-case datasets without relaxing
+        existing assertions.
+
+    - path: "frontend/src/app/services/**"
+      instructions: >
+        Check HttpClient calls for proper error handling, safe localStorage access
+        with try/catch fallbacks, and consistent synchronization of authToken,
+        currentUser, and activeRole signals.
+
+    - path: "frontend/src/app/**/*.ts"
+      instructions: >
+        Check Angular 20 standalone components and Signal (signal/computed)
+        state management for stale async HTTP race conditions (e.g., rapid
+        project switching), missing state refreshes after mutations, null/NaN
+        safety before calling methods like .toFixed(), and proper cleanup of
+        subscriptions/listeners in ngOnDestroy.
+
+    - path: "frontend/src/app/**/*.html"
+      instructions: >
+        Verify templates handle null/undefined signal values safely, maintain
+        accessibility attributes (aria-label, role), and enforce role-based UI
+        guards (canDeleteProject, canMutateTasks, canCreateProject).
+
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+    base_branches:
+      - "main"
+
+  tools:
+    eslint:
+      enabled: false # No ESLint config in repo; uses tsc, ng build, and prettier
+    gitleaks:
+      enabled: true # Catch accidentally committed JWT secrets or API keys
+
+chat:
+  auto_reply: true
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - files: ".agents/GEMINI.md"
+        applyTo: "**"
+      - files: ".planning/codebase/CONVENTIONS.md"
+        applyTo: "**"
