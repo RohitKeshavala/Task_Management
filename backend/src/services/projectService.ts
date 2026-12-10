@@ -68,9 +68,11 @@ export class ProjectService {
 
   static search(query: string): Project[] {
     const db = getDatabase();
+    const escaped = query.replace(/[\\%_]/g, '\\$&');
+    const pattern = `%${escaped}%`;
     return db
-      .prepare(`SELECT * FROM projects WHERE name LIKE '%${query}%' OR description LIKE '%${query}%' ORDER BY createdAt DESC`)
-      .all() as Project[];
+      .prepare("SELECT * FROM projects WHERE name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' ORDER BY createdAt DESC")
+      .all(pattern, pattern) as Project[];
   }
 
   static clearCompletedTasks(projectId: string): number | null {
