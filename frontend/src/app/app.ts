@@ -386,7 +386,9 @@ export class App implements OnInit, OnDestroy {
   loadProjectStats(projectId: string): void {
     this.service.getProjectStats(projectId).subscribe({
       next: (stats) => {
-        this.projectStats.set(stats);
+        if (stats.projectId === this.selectedProjectId()) {
+          this.projectStats.set(stats);
+        }
       },
       error: (err) => {
         console.warn('Could not load project stats:', err);
