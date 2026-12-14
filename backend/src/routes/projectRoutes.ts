@@ -31,7 +31,7 @@ projectRouter.get('/', (req: Request, res: Response, next: NextFunction) => {
 // GET search projects by name or description
 projectRouter.get('/search', (req: Request, res: Response, next: NextFunction) => {
   try {
-    const q = typeof req.query.q === 'string' ? req.query.q : '';
+    const q = z.string().trim().max(100).optional().default('').parse(req.query.q);
     const projects = ProjectService.search(q);
     res.json(projects);
   } catch (err) {
