@@ -84,12 +84,50 @@ export class ProjectService {
     return result.changes;
   }
 
-  static getStats(projectId: string): ProjectStats | null {
+  private static formatLocalDate(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  private static isDueDateOverdue(rawDueDate: string, todayStr: string, tzOffsetMinutes: number): boolean {
+    const dueDateStr = rawDueDate.trim();
+    if (!dueDateStr) return false;
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dueDateStr)) {
+      const [y, m, d] = dueDateStr.split('-').map(Number);
+      const check = new Date(Date.UTC(y, m - 1, d));
+      if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) {
+        return false;
+      }
+      return dueDateStr < todayStr;
+    }
+
+    const parsed = new Date(dueDateStr);
+    if (Number.isNaN(parsed.getTime())) {
+      return false;
+    }
+
+    const shifted = new Date(parsed.getTime() - tzOffsetMinutes * 60_000);
+    const parsedLocalDate = shifted.toISOString().split('T')[0];
+    return parsedLocalDate < todayStr;
+  }
+
+  static getStats(projectId: string, options?: { localDate?: string; tzOffset?: number }): ProjectStats | null {
     const existing = this.getById(projectId);
     if (!existing) return null;
 
     const db = getDatabase();
-    const today = new Date().toISOString().split('T')[0];
+    const tzOffsetMinutes = typeof options?.tzOffset === 'number' && Number.isFinite(options.tzOffset)
+      ? options.tzOffset
+      : new Date().getTimezoneOffset();
+
+    const todayStr = options?.localDate
+      ? options.localDate
+      : typeof options?.tzOffset === 'number' && Number.isFinite(options.tzOffset)
+        ? new Date(Date.now() - options.tzOffset * 60_000).toISOString().split('T')[0]
+        : this.formatLocalDate(new Date());
 
     const row = db.prepare(`
       SELECT
@@ -97,18 +135,29 @@ export class ProjectService {
         COALESCE(SUM(CASE WHEN status = 'TODO' THEN 1 ELSE 0 END), 0) AS todoCount,
         COALESCE(SUM(CASE WHEN status = 'IN_PROGRESS' THEN 1 ELSE 0 END), 0) AS inProgressCount,
         COALESCE(SUM(CASE WHEN status = 'DONE' THEN 1 ELSE 0 END), 0) AS doneCount,
-        COALESCE(SUM(CASE WHEN priority = 'HIGH' THEN 1 ELSE 0 END), 0) AS highPriorityCount,
-        COALESCE(SUM(CASE WHEN status != 'DONE' AND dueDate IS NOT NULL AND dueDate < ? THEN 1 ELSE 0 END), 0) AS overdueCount
+        COALESCE(SUM(CASE WHEN priority = 'HIGH' THEN 1 ELSE 0 END), 0) AS highPriorityCount
       FROM tasks
       WHERE projectId = ?
-    `).get(today, projectId) as {
+    `).get(projectId) as {
       totalTasks: number;
       todoCount: number;
       inProgressCount: number;
       doneCount: number;
       highPriorityCount: number;
-      overdueCount: number;
     };
+
+    const dueDateRows = db.prepare(`
+      SELECT dueDate
+      FROM tasks
+      WHERE projectId = ?
+        AND status != 'DONE'
+        AND dueDate IS NOT NULL
+        AND TRIM(dueDate) != ''
+    `).all(projectId) as Array<{ dueDate: string }>;
+
+    const overdueCount = dueDateRows.reduce((count, taskRow) => {
+      return this.isDueDateOverdue(taskRow.dueDate, todayStr, tzOffsetMinutes) ? count + 1 : count;
+    }, 0);
 
     const completionRate = row.totalTasks > 0 ? Math.round((row.doneCount / row.totalTasks) * 100) : 0;
 
@@ -119,7 +168,7 @@ export class ProjectService {
       inProgressCount: row.inProgressCount,
       doneCount: row.doneCount,
       highPriorityCount: row.highPriorityCount,
-      overdueCount: row.overdueCount,
+      overdueCount,
       completionRate,
     };
   }

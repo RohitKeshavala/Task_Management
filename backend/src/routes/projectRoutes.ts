@@ -1,6 +1,20 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
 import { ProjectService } from '../services/projectService.js';
 import { requireRole } from '../middleware/auth.js';
+
+const StatsQuerySchema = z.object({
+  localDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'localDate must be in YYYY-MM-DD format')
+    .refine((val) => {
+      const [y, m, d] = val.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+    }, 'localDate must be a valid calendar date')
+    .optional(),
+  tzOffset: z.number().int().min(-840).max(840).optional(),
+});
 
 export const projectRouter = Router();
 
@@ -44,7 +58,25 @@ projectRouter.get('/:id', (req: Request, res: Response, next: NextFunction) => {
 projectRouter.get('/:id/stats', (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = String(req.params.id);
-    const stats = ProjectService.getStats(id);
+    const rawLocalDate = req.query.localDate;
+    const rawTzOffset = req.query.tzOffset;
+    const parsedQuery = StatsQuerySchema.parse({
+      localDate:
+        rawLocalDate === undefined
+          ? undefined
+          : typeof rawLocalDate === 'string'
+            ? rawLocalDate.trim() || undefined
+            : rawLocalDate,
+      tzOffset:
+        rawTzOffset === undefined
+          ? undefined
+          : typeof rawTzOffset === 'string'
+            ? rawTzOffset.trim() === ''
+              ? undefined
+              : Number(rawTzOffset.trim())
+            : rawTzOffset,
+    });
+    const stats = ProjectService.getStats(id, parsedQuery);
     if (!stats) {
       res.status(404).json({ error: `Project with ID ${id} not found` });
       return;

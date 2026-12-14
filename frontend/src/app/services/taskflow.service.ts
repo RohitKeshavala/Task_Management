@@ -158,7 +158,16 @@ export class TaskFlowService {
   }
 
   getProjectStats(id: string): Observable<ProjectStats> {
-    return this.http.get<ProjectStats>(`${this.apiUrl}/projects/${id}/stats`);
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const localDate = `${year}-${month}-${day}`;
+    const params = new HttpParams()
+      .set('localDate', localDate)
+      .set('tzOffset', String(now.getTimezoneOffset()));
+
+    return this.http.get<ProjectStats>(`${this.apiUrl}/projects/${id}/stats`, { params });
   }
 
   createProject(dto: CreateProjectDto): Observable<Project> {
