@@ -396,7 +396,7 @@ export class App implements OnInit, OnDestroy {
 
   getCompletionRateText(): string {
     const stats = this.projectStats();
-    if (!stats) return '0%';
+    if (!stats || !Number.isFinite(stats.completionRate)) return '0%';
     return `${stats.completionRate.toFixed(0)}%`;
   }
 
