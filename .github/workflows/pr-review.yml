@@ -83,4 +83,4 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           target-path: '.'
           mode: 'issue-fix'
-          # base-branch: 'main' # Optional override (or use `base:develop` in comment / `target:develop` label)
+          base-branch: 'feat/testing-issue-to-pr' # Optional override (or use `base:develop` in comment / `target:develop` label)
