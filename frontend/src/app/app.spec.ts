@@ -116,6 +116,46 @@ describe('App Component', () => {
     expect(app.showNewTaskModal()).toBe(true);
   });
 
+  describe('Priority Sorting', () => {
+    const lowTask: Task = {
+      ...sampleTodoTask,
+      id: 'task-low',
+      title: 'Low Priority Task',
+      priority: 'LOW',
+    };
+    const mediumTask: Task = {
+      ...sampleTodoTask,
+      id: 'task-med',
+      title: 'Medium Priority Task',
+      priority: 'MEDIUM',
+    };
+    const highTask: Task = {
+      ...sampleTodoTask,
+      id: 'task-high',
+      title: 'High Priority Task',
+      priority: 'HIGH',
+    };
+
+    beforeEach(() => {
+      app.projects.set([sampleProject]);
+      app.selectedProjectId.set(sampleProject.id);
+      app.tasks.set([mediumTask, highTask, lowTask]);
+      app.setSortField('priority');
+    });
+
+    it('should sort tasks by priority in descending order (HIGH -> MEDIUM -> LOW)', () => {
+      app.sortDirection.set('desc');
+      const sorted = app.sortedTasks();
+      expect(sorted.map(t => t.priority)).toEqual(['HIGH', 'MEDIUM', 'LOW']);
+    });
+
+    it('should sort tasks by priority in ascending order (LOW -> MEDIUM -> HIGH)', () => {
+      app.sortDirection.set('asc');
+      const sorted = app.sortedTasks();
+      expect(sorted.map(t => t.priority)).toEqual(['LOW', 'MEDIUM', 'HIGH']);
+    });
+  });
+
   describe('Drag and Drop Functionality', () => {
     beforeEach(() => {
       app.projects.set([sampleProject]);
