@@ -48,6 +48,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           target-path: '.'
           fail-on-changes: 'true'
+          verify-command: 'npm --prefix backend ci && npm --prefix frontend ci && npm run build:backend && npm run build:frontend'
 
   ai-issue-to-pr:
     name: Autonomous Issue-to-PR Fixer
@@ -84,3 +85,4 @@ jobs:
           target-path: '.'
           mode: 'issue-fix'
           base-branch: 'feat/testing-issue-to-pr' # Optional override (or use `base:develop` in comment / `target:develop` label)
+          verify-command: 'npm --prefix backend ci && npm --prefix frontend ci && npm run build:backend && npm run build:frontend'
