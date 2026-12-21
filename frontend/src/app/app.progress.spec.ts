@@ -417,4 +417,66 @@ describe('App project completion progress bar', () => {
     const pill = fixture.nativeElement.querySelector('.stat-progress') as HTMLElement;
     expect(pill.textContent?.trim()).toBe('Progress unavailable');
   });
+
+  it('should not let an in-flight unfiltered GET overwrite a newer local status mutation', () => {
+    const initialTasks = [
+      makeTask({ id: 't1', title: 'Tagged todo', status: 'TODO', tags: [mockTag] }),
+      makeTask({ id: 't2', title: 'Untagged todo', status: 'TODO', tags: [] }),
+    ];
+    initWithTasks(initialTasks);
+
+    component.setTagFilter(mockTag.id);
+    const filteredReq = httpMock.expectOne(`${API_URL}/tasks?projectId=${mockProject.id}&tagId=${mockTag.id}`);
+    const unfilteredReq = httpMock.expectOne(`${API_URL}/tasks?projectId=${mockProject.id}`);
+
+    // Filtered list resolves first; unfiltered GET is still in flight
+    filteredReq.flush([initialTasks[0]]);
+    fixture.detectChanges();
+
+    // User moves t1 to DONE while the unfiltered GET is still in flight (1/2 = 50%)
+    component.updateStatus(initialTasks[0], 'DONE');
+    const updatedTask = { ...initialTasks[0], status: 'DONE' as const };
+    httpMock
+      .expectOne(req => req.method === 'PUT' && req.url.endsWith(`/tasks/${initialTasks[0].id}`))
+      .flush(updatedTask);
+    fixture.detectChanges();
+
+    expect(component.completionPercentage()).toBe(50);
+
+    // Pre-mutation unfiltered GET resolves late — must NOT overwrite 50% back to 0%
+    unfilteredReq.flush(initialTasks);
+    fixture.detectChanges();
+
+    expect(component.completionPercentage()).toBe(50);
+  });
+
+  it('should not contaminate the active project snapshot when createTask resolves after switching projects', () => {
+    initWithTasks(
+      [
+        makeTask({ id: 't1', title: 'Done 1', status: 'DONE' }),
+      ],
+      [mockProject, secondProject]
+    );
+    expect(component.completionPercentage()).toBe(100);
+
+    // Start creating a task in proj-1
+    component.newTaskTitle.set('Late task for proj-1');
+    component.createTask();
+    const createReq = httpMock.expectOne(req => req.method === 'POST' && req.url.endsWith('/tasks'));
+
+    // Switch to proj-2 and load its snapshot (1/1 DONE = 100%)
+    component.onProjectChange(secondProject.id);
+    httpMock
+      .expectOne(`${API_URL}/tasks?projectId=${secondProject.id}`)
+      .flush([makeTask({ id: 't2', projectId: secondProject.id, title: 'Proj 2 done', status: 'DONE' })]);
+    fixture.detectChanges();
+    expect(component.completionPercentage()).toBe(100);
+
+    // Late POST from proj-1 resolves — must NOT pollute proj-2 snapshot (would drop to 50%)
+    createReq.flush(makeTask({ id: 't3', projectId: mockProject.id, title: 'Late task for proj-1', status: 'TODO' }));
+    fixture.detectChanges();
+
+    expect(component.tasks().some(t => t.id === 't3')).toBe(false);
+    expect(component.completionPercentage()).toBe(100);
+  });
 });

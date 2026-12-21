@@ -225,6 +225,7 @@ export class App implements OnInit, OnDestroy {
   private hasUnfilteredSnapshot = signal<boolean>(false);
   unfilteredSnapshotError = signal<boolean>(false);
   private loadTasksRequestId = 0;
+  private unfilteredSnapshotVersion = 0;
 
   // Computed columns
   selectedProject = computed(() => 
@@ -418,6 +419,7 @@ export class App implements OnInit, OnDestroy {
   loadTasks(): void {
     const projId = this.selectedProjectId();
     const requestId = ++this.loadTasksRequestId;
+    const snapshotVersion = this.unfilteredSnapshotVersion;
     if (!projId) return;
 
     this.loading.set(true);
@@ -434,7 +436,7 @@ export class App implements OnInit, OnDestroy {
       next: (taskList) => {
         if (requestId !== this.loadTasksRequestId || this.selectedProjectId() !== projId) return;
         this.tasks.set(taskList);
-        if (!hasServerFilters) {
+        if (!hasServerFilters && snapshotVersion === this.unfilteredSnapshotVersion) {
           this.unfilteredProjectTasks.set(taskList);
           this.hasUnfilteredSnapshot.set(true);
           this.unfilteredSnapshotError.set(false);
@@ -444,7 +446,7 @@ export class App implements OnInit, OnDestroy {
       error: (err) => {
         if (requestId !== this.loadTasksRequestId || this.selectedProjectId() !== projId) return;
         this.errorMessage.set('Failed to load tasks.');
-        if (!hasServerFilters) {
+        if (!hasServerFilters && snapshotVersion === this.unfilteredSnapshotVersion) {
           this.unfilteredProjectTasks.set([]);
           this.hasUnfilteredSnapshot.set(false);
           this.unfilteredSnapshotError.set(true);
@@ -457,13 +459,21 @@ export class App implements OnInit, OnDestroy {
       this.unfilteredSnapshotError.set(false);
       this.service.getTasks({ projectId: projId }).subscribe({
         next: (unfilteredList) => {
-          if (requestId !== this.loadTasksRequestId || this.selectedProjectId() !== projId) return;
+          if (
+            requestId !== this.loadTasksRequestId ||
+            snapshotVersion !== this.unfilteredSnapshotVersion ||
+            this.selectedProjectId() !== projId
+          ) return;
           this.unfilteredProjectTasks.set(unfilteredList);
           this.hasUnfilteredSnapshot.set(true);
           this.unfilteredSnapshotError.set(false);
         },
         error: (err) => {
-          if (requestId !== this.loadTasksRequestId || this.selectedProjectId() !== projId) return;
+          if (
+            requestId !== this.loadTasksRequestId ||
+            snapshotVersion !== this.unfilteredSnapshotVersion ||
+            this.selectedProjectId() !== projId
+          ) return;
           this.unfilteredProjectTasks.set([]);
           this.hasUnfilteredSnapshot.set(false);
           this.unfilteredSnapshotError.set(true);
@@ -477,6 +487,7 @@ export class App implements OnInit, OnDestroy {
     this.selectedProjectId.set(id);
     this.selectedTagFilter.set('');
     this.selectedPriorityFilter.set('');
+    this.unfilteredSnapshotVersion++;
     this.unfilteredProjectTasks.set([]);
     this.hasUnfilteredSnapshot.set(false);
     this.unfilteredSnapshotError.set(false);
@@ -1027,13 +1038,16 @@ export class App implements OnInit, OnDestroy {
         const matchesPriority = !activePriority || created.priority === activePriority;
 
         if (matchesTag && matchesPriority) {
-          this.tasks.update(list => [created, ...list]);
-          if (this.hasUnfilteredSnapshot()) {
-            this.unfilteredProjectTasks.update(list =>
-              list.some(t => t.id === created.id) ? list : [created, ...list]
-            );
+          if (projId === this.selectedProjectId()) {
+            this.tasks.update(list => [created, ...list]);
+            if (this.hasUnfilteredSnapshot()) {
+              this.unfilteredSnapshotVersion++;
+              this.unfilteredProjectTasks.update(list =>
+                list.some(t => t.id === created.id) ? list : [created, ...list]
+              );
+            }
           }
-        } else {
+        } else if (projId === this.selectedProjectId()) {
           this.selectedTagFilter.set('');
           this.selectedPriorityFilter.set('');
           this.loadTasks();
@@ -1067,6 +1081,7 @@ export class App implements OnInit, OnDestroy {
     // Optimistically update status in local signal state
     this.tasks.update(list => list.map(t => t.id === task.id ? { ...t, status: newStatus } : t));
     if (this.hasUnfilteredSnapshot()) {
+      this.unfilteredSnapshotVersion++;
       this.unfilteredProjectTasks.update(list => list.map(t => t.id === task.id ? { ...t, status: newStatus } : t));
     }
 
@@ -1074,6 +1089,7 @@ export class App implements OnInit, OnDestroy {
       next: (updated) => {
         this.tasks.update(list => list.map(t => t.id === updated.id ? updated : t));
         if (this.hasUnfilteredSnapshot()) {
+          this.unfilteredSnapshotVersion++;
           this.unfilteredProjectTasks.update(list => list.map(t => t.id === updated.id ? updated : t));
         }
       },
@@ -1081,6 +1097,7 @@ export class App implements OnInit, OnDestroy {
         // Roll back optimistic update if request fails
         this.tasks.update(list => list.map(t => t.id === task.id ? { ...t, status: previousStatus } : t));
         if (this.hasUnfilteredSnapshot()) {
+          this.unfilteredSnapshotVersion++;
           this.unfilteredProjectTasks.update(list => list.map(t => t.id === task.id ? { ...t, status: previousStatus } : t));
         }
         const errorObj = err.error || {};
@@ -1301,6 +1318,7 @@ export class App implements OnInit, OnDestroy {
           this.closeConfirmDialog();
           this.tasks.update(list => list.filter(t => t.id !== state.id));
           if (this.hasUnfilteredSnapshot()) {
+            this.unfilteredSnapshotVersion++;
             this.unfilteredProjectTasks.update(list => list.filter(t => t.id !== state.id));
           }
           this.showNotification({
