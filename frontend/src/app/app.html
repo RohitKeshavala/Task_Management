@@ -166,6 +166,22 @@
         <span class="stat-pill stat-todo">Todo: {{ todoTasks().length }}</span>
         <span class="stat-pill stat-prog">In Progress: {{ inProgressTasks().length }}</span>
         <span class="stat-pill stat-done">Done: {{ doneTasks().length }}</span>
+        <div class="project-progress-wrap">
+          <span class="stat-pill stat-progress">{{ completionPercentage() }}% Complete</span>
+          <div
+            class="project-progress-track"
+            role="progressbar"
+            [attr.aria-valuenow]="completionPercentage()"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-label]="'Project completion: ' + completionPercentage() + '%'">
+            <div
+              class="project-progress-fill"
+              [class.complete]="completionPercentage() === 100"
+              [style.width.%]="completionPercentage()">
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 

@@ -220,10 +220,31 @@ export class App implements OnInit, OnDestroy {
   newProjectName = signal<string>('');
   newProjectDescription = signal<string>('');
 
+  // Unfiltered tasks snapshot for accurate project-wide progress when server filters are active
+  private unfilteredProjectTasks = signal<Task[]>([]);
+  private hasUnfilteredSnapshot = signal<boolean>(false);
+
   // Computed columns
   selectedProject = computed(() => 
     this.projects().find(p => p.id === this.selectedProjectId()) || null
   );
+
+  // Source tasks for project completion metrics (unaffected by search, priority, or tag filters)
+  private projectCompletionTasks = computed<Task[]>(() => {
+    const hasServerFilters = Boolean(this.selectedTagFilter() || this.selectedPriorityFilter());
+    if (hasServerFilters && this.hasUnfilteredSnapshot()) {
+      return this.unfilteredProjectTasks();
+    }
+    return this.tasks();
+  });
+
+  // Project completion percentage rounded to nearest integer (0 when empty)
+  completionPercentage = computed<number>(() => {
+    const allTasks = this.projectCompletionTasks();
+    if (allTasks.length === 0) return 0;
+    const doneCount = allTasks.filter(t => t.status === 'DONE').length;
+    return Math.round((doneCount / allTasks.length) * 100);
+  });
 
   // Filtered tasks combining priority, tags, and live keyword search
   filteredTasks = computed(() => {
@@ -398,6 +419,7 @@ export class App implements OnInit, OnDestroy {
     if (!projId) return;
 
     this.loading.set(true);
+    const hasServerFilters = Boolean(this.selectedTagFilter() || this.selectedPriorityFilter());
     const filters: { projectId: string; tagId?: string; priority?: string } = { projectId: projId };
     if (this.selectedTagFilter()) {
       filters.tagId = this.selectedTagFilter();
@@ -408,7 +430,12 @@ export class App implements OnInit, OnDestroy {
 
     this.service.getTasks(filters).subscribe({
       next: (taskList) => {
+        if (this.selectedProjectId() !== projId) return;
         this.tasks.set(taskList);
+        if (!hasServerFilters) {
+          this.unfilteredProjectTasks.set(taskList);
+          this.hasUnfilteredSnapshot.set(true);
+        }
         this.loading.set(false);
       },
       error: (err) => {
@@ -416,12 +443,28 @@ export class App implements OnInit, OnDestroy {
         this.loading.set(false);
       }
     });
+
+    if (hasServerFilters) {
+      this.service.getTasks({ projectId: projId }).subscribe({
+        next: (unfilteredList) => {
+          if (this.selectedProjectId() === projId) {
+            this.unfilteredProjectTasks.set(unfilteredList);
+            this.hasUnfilteredSnapshot.set(true);
+          }
+        },
+        error: (err) => {
+          console.warn('Could not load unfiltered project tasks:', err);
+        }
+      });
+    }
   }
 
   onProjectChange(id: string): void {
     this.selectedProjectId.set(id);
     this.selectedTagFilter.set('');
     this.selectedPriorityFilter.set('');
+    this.unfilteredProjectTasks.set([]);
+    this.hasUnfilteredSnapshot.set(false);
     this.loadTasks();
   }
 
