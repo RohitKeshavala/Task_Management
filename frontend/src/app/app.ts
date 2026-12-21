@@ -224,6 +224,7 @@ export class App implements OnInit, OnDestroy {
   private unfilteredProjectTasks = signal<Task[]>([]);
   private hasUnfilteredSnapshot = signal<boolean>(false);
   unfilteredSnapshotError = signal<boolean>(false);
+  private loadTasksRequestId = 0;
 
   // Computed columns
   selectedProject = computed(() => 
@@ -420,6 +421,7 @@ export class App implements OnInit, OnDestroy {
 
   loadTasks(): void {
     const projId = this.selectedProjectId();
+    const requestId = ++this.loadTasksRequestId;
     if (!projId) return;
 
     this.loading.set(true);
@@ -434,7 +436,7 @@ export class App implements OnInit, OnDestroy {
 
     this.service.getTasks(filters).subscribe({
       next: (taskList) => {
-        if (this.selectedProjectId() !== projId) return;
+        if (requestId !== this.loadTasksRequestId || this.selectedProjectId() !== projId) return;
         this.tasks.set(taskList);
         if (!hasServerFilters) {
           this.unfilteredProjectTasks.set(taskList);
@@ -444,6 +446,7 @@ export class App implements OnInit, OnDestroy {
         this.loading.set(false);
       },
       error: (err) => {
+        if (requestId !== this.loadTasksRequestId || this.selectedProjectId() !== projId) return;
         this.errorMessage.set('Failed to load tasks.');
         this.loading.set(false);
       }
@@ -453,18 +456,16 @@ export class App implements OnInit, OnDestroy {
       this.unfilteredSnapshotError.set(false);
       this.service.getTasks({ projectId: projId }).subscribe({
         next: (unfilteredList) => {
-          if (this.selectedProjectId() === projId) {
-            this.unfilteredProjectTasks.set(unfilteredList);
-            this.hasUnfilteredSnapshot.set(true);
-            this.unfilteredSnapshotError.set(false);
-          }
+          if (requestId !== this.loadTasksRequestId || this.selectedProjectId() !== projId) return;
+          this.unfilteredProjectTasks.set(unfilteredList);
+          this.hasUnfilteredSnapshot.set(true);
+          this.unfilteredSnapshotError.set(false);
         },
         error: (err) => {
-          if (this.selectedProjectId() === projId) {
-            this.unfilteredProjectTasks.set([]);
-            this.hasUnfilteredSnapshot.set(false);
-            this.unfilteredSnapshotError.set(true);
-          }
+          if (requestId !== this.loadTasksRequestId || this.selectedProjectId() !== projId) return;
+          this.unfilteredProjectTasks.set([]);
+          this.hasUnfilteredSnapshot.set(false);
+          this.unfilteredSnapshotError.set(true);
           console.warn('Could not load unfiltered project tasks:', err);
         }
       });
