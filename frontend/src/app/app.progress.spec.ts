@@ -371,4 +371,50 @@ describe('App project completion progress bar', () => {
     expect(component.completionPercentage()).toBe(50);
     expect(getProgressBar().getAttribute('aria-valuenow')).toBe('50');
   });
+
+  it('should not flash filtered tasks while clearing a server filter before loadTasks resolves', () => {
+    const initialTasks = [
+      makeTask({ id: 't1', title: 'Tagged done', status: 'DONE', tags: [mockTag] }),
+      makeTask({ id: 't2', title: 'Untagged todo', status: 'TODO', tags: [] }),
+      makeTask({ id: 't3', title: 'Untagged todo 2', status: 'TODO', tags: [] }),
+    ];
+    initWithTasks(initialTasks);
+
+    component.setTagFilter(mockTag.id);
+    httpMock
+      .expectOne(`${API_URL}/tasks?projectId=${mockProject.id}&tagId=${mockTag.id}`)
+      .flush([initialTasks[0]]);
+    httpMock
+      .expectOne(`${API_URL}/tasks?projectId=${mockProject.id}`)
+      .flush(initialTasks);
+    fixture.detectChanges();
+
+    expect(component.completionPercentage()).toBe(33);
+
+    // Clear filter: before HTTP resolves, completion must still come from the unfiltered snapshot (33%), not filtered tasks (100%)
+    component.setTagFilter('');
+    fixture.detectChanges();
+    expect(component.completionPercentage()).toBe(33);
+
+    httpMock
+      .expectOne(`${API_URL}/tasks?projectId=${mockProject.id}`)
+      .flush(initialTasks);
+    fixture.detectChanges();
+    expect(component.completionPercentage()).toBe(33);
+  });
+
+  it('should mark progress unavailable when unfiltered loadTasks request fails', () => {
+    fixture.detectChanges();
+    httpMock.expectOne(`${API_URL}/projects`).flush([mockProject]);
+    httpMock.expectOne(`${API_URL}/tags`).flush([mockTag]);
+    httpMock
+      .expectOne(`${API_URL}/tasks?projectId=${mockProject.id}`)
+      .flush({ error: 'Server error' }, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(component.hasCompletionProgress()).toBe(false);
+    expect(component.unfilteredSnapshotError()).toBe(true);
+    const pill = fixture.nativeElement.querySelector('.stat-progress') as HTMLElement;
+    expect(pill.textContent?.trim()).toBe('Progress unavailable');
+  });
 });

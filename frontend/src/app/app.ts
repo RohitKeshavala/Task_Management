@@ -233,11 +233,7 @@ export class App implements OnInit, OnDestroy {
 
   // Source tasks for project completion metrics (unaffected by search, priority, or tag filters)
   private projectCompletionTasks = computed<Task[] | null>(() => {
-    const hasServerFilters = Boolean(this.selectedTagFilter() || this.selectedPriorityFilter());
-    if (hasServerFilters) {
-      return this.hasUnfilteredSnapshot() ? this.unfilteredProjectTasks() : null;
-    }
-    return this.tasks();
+    return this.hasUnfilteredSnapshot() ? this.unfilteredProjectTasks() : null;
   });
 
   // Whether whole-project completion data is available for display
@@ -448,6 +444,11 @@ export class App implements OnInit, OnDestroy {
       error: (err) => {
         if (requestId !== this.loadTasksRequestId || this.selectedProjectId() !== projId) return;
         this.errorMessage.set('Failed to load tasks.');
+        if (!hasServerFilters) {
+          this.unfilteredProjectTasks.set([]);
+          this.hasUnfilteredSnapshot.set(false);
+          this.unfilteredSnapshotError.set(true);
+        }
         this.loading.set(false);
       }
     });
