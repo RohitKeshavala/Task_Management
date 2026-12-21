@@ -116,6 +116,68 @@ describe('App Component', () => {
     expect(app.showNewTaskModal()).toBe(true);
   });
 
+  describe('Task Sorting by Priority', () => {
+    const lowTask: Task = {
+      id: 'task-low',
+      projectId: 'proj-1',
+      title: 'Low Priority Task',
+      description: 'Low desc',
+      priority: 'LOW',
+      status: 'TODO',
+      dueDate: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tags: [],
+    };
+
+    const mediumTask: Task = {
+      id: 'task-med',
+      projectId: 'proj-1',
+      title: 'Medium Priority Task',
+      description: 'Medium desc',
+      priority: 'MEDIUM',
+      status: 'TODO',
+      dueDate: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tags: [],
+    };
+
+    const highTask: Task = {
+      id: 'task-high',
+      projectId: 'proj-1',
+      title: 'High Priority Task',
+      description: 'High desc',
+      priority: 'HIGH',
+      status: 'TODO',
+      dueDate: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tags: [],
+    };
+
+    beforeEach(() => {
+      app.projects.set([sampleProject]);
+      app.selectedProjectId.set(sampleProject.id);
+      app.tasks.set([mediumTask, lowTask, highTask]);
+      app.setSortField('priority');
+    });
+
+    it('should sort tasks in ascending order by priority severity (LOW -> MEDIUM -> HIGH)', () => {
+      app.sortDirection.set('asc');
+      const sorted = app.sortedTasks();
+      expect(sorted.map(t => t.priority)).toEqual(['LOW', 'MEDIUM', 'HIGH']);
+      expect(sorted.map(t => t.id)).toEqual(['task-low', 'task-med', 'task-high']);
+    });
+
+    it('should sort tasks in descending order by priority severity (HIGH -> MEDIUM -> LOW)', () => {
+      app.sortDirection.set('desc');
+      const sorted = app.sortedTasks();
+      expect(sorted.map(t => t.priority)).toEqual(['HIGH', 'MEDIUM', 'LOW']);
+      expect(sorted.map(t => t.id)).toEqual(['task-high', 'task-med', 'task-low']);
+    });
+  });
+
   describe('Drag and Drop Functionality', () => {
     beforeEach(() => {
       app.projects.set([sampleProject]);

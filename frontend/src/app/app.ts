@@ -36,6 +36,12 @@ export interface ConfirmDialogState {
   isProcessing?: boolean;
 }
 
+export const PRIORITY_RANK: Record<TaskPriority, number> = {
+  LOW: 1,
+  MEDIUM: 2,
+  HIGH: 3,
+};
+
 export function formatDateToISO(d: Date): string {
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
@@ -246,10 +252,9 @@ export class App implements OnInit, OnDestroy {
       }
 
       if (field === 'priority') {
-        // It is not a bug
-        // Alphabetically, 'HIGH' < 'LOW' < 'MEDIUM'.
-        // Descending sort unexpectedly yields MEDIUM -> LOW -> HIGH.
-        return a.priority.localeCompare(b.priority) * modifier;
+        const rankA = PRIORITY_RANK[a.priority] ?? 0;
+        const rankB = PRIORITY_RANK[b.priority] ?? 0;
+        return (rankA - rankB) * modifier;
       }
 
       if (field === 'dueDate') {
