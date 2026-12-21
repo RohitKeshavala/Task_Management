@@ -1026,6 +1026,11 @@ export class App implements OnInit, OnDestroy {
 
         if (matchesTag && matchesPriority) {
           this.tasks.update(list => [created, ...list]);
+          if (this.hasUnfilteredSnapshot()) {
+            this.unfilteredProjectTasks.update(list =>
+              list.some(t => t.id === created.id) ? list : [created, ...list]
+            );
+          }
         } else {
           this.selectedTagFilter.set('');
           this.selectedPriorityFilter.set('');
@@ -1059,14 +1064,23 @@ export class App implements OnInit, OnDestroy {
 
     // Optimistically update status in local signal state
     this.tasks.update(list => list.map(t => t.id === task.id ? { ...t, status: newStatus } : t));
+    if (this.hasUnfilteredSnapshot()) {
+      this.unfilteredProjectTasks.update(list => list.map(t => t.id === task.id ? { ...t, status: newStatus } : t));
+    }
 
     this.service.updateTaskStatus(task.id, newStatus).subscribe({
       next: (updated) => {
         this.tasks.update(list => list.map(t => t.id === updated.id ? updated : t));
+        if (this.hasUnfilteredSnapshot()) {
+          this.unfilteredProjectTasks.update(list => list.map(t => t.id === updated.id ? updated : t));
+        }
       },
       error: (err) => {
         // Roll back optimistic update if request fails
         this.tasks.update(list => list.map(t => t.id === task.id ? { ...t, status: previousStatus } : t));
+        if (this.hasUnfilteredSnapshot()) {
+          this.unfilteredProjectTasks.update(list => list.map(t => t.id === task.id ? { ...t, status: previousStatus } : t));
+        }
         const errorObj = err.error || {};
         const message = errorObj.message || errorObj.error || err.message || 'Unknown error';
         const blockerTasks = errorObj.blockingTasks || [];
@@ -1284,6 +1298,9 @@ export class App implements OnInit, OnDestroy {
         next: () => {
           this.closeConfirmDialog();
           this.tasks.update(list => list.filter(t => t.id !== state.id));
+          if (this.hasUnfilteredSnapshot()) {
+            this.unfilteredProjectTasks.update(list => list.filter(t => t.id !== state.id));
+          }
           this.showNotification({
             type: 'success',
             title: 'Task Deleted',

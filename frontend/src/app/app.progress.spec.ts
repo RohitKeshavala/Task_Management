@@ -250,4 +250,125 @@ describe('App project completion progress bar', () => {
     expect(component.completionPercentage()).toBe(0);
     expect(getProgressBar().getAttribute('aria-valuenow')).toBe('0');
   });
+
+  it('should update completionPercentage when creating a matching task while priority filter is active', () => {
+    const allTasks = [
+      makeTask({ id: 't1', title: 'Urgent done', status: 'DONE', priority: 'HIGH' }),
+      makeTask({ id: 't2', title: 'Normal todo', status: 'TODO', priority: 'LOW' }),
+      makeTask({ id: 't3', title: 'Another todo', status: 'TODO', priority: 'MEDIUM' }),
+    ];
+    initWithTasks(allTasks);
+
+    component.setPriorityFilter('HIGH');
+    httpMock
+      .expectOne(`${API_URL}/tasks?projectId=${mockProject.id}&priority=HIGH`)
+      .flush([allTasks[0]]);
+    httpMock
+      .expectOne(`${API_URL}/tasks?projectId=${mockProject.id}`)
+      .flush(allTasks);
+    fixture.detectChanges();
+
+    expect(component.completionPercentage()).toBe(33);
+
+    const created = makeTask({ id: 't4', title: 'New urgent task', status: 'TODO', priority: 'HIGH' });
+    component.newTaskTitle.set('New urgent task');
+    component.newTaskPriority.set('HIGH');
+    component.newTaskDueDate.set('');
+    component.selectedTagIds.set([]);
+    component.createTask();
+
+    httpMock
+      .expectOne(req => req.method === 'POST' && req.url.endsWith('/tasks'))
+      .flush(created);
+    fixture.detectChanges();
+
+    expect(component.tasks().length).toBe(2);
+    expect(component.completionPercentage()).toBe(25);
+    expect(getProgressBar().getAttribute('aria-valuenow')).toBe('25');
+  });
+
+  it('should update completionPercentage on status change and rollback while tag filter is active', () => {
+    const initialTasks = [
+      makeTask({ id: 't1', title: 'Tagged done', status: 'DONE', tags: [mockTag] }),
+      makeTask({ id: 't2', title: 'Untagged todo', status: 'TODO', tags: [] }),
+      makeTask({ id: 't3', title: 'Untagged todo 2', status: 'TODO', tags: [] }),
+    ];
+    initWithTasks(initialTasks);
+
+    component.setTagFilter(mockTag.id);
+    httpMock
+      .expectOne(`${API_URL}/tasks?projectId=${mockProject.id}&tagId=${mockTag.id}`)
+      .flush([initialTasks[0]]);
+    httpMock
+      .expectOne(`${API_URL}/tasks?projectId=${mockProject.id}`)
+      .flush(initialTasks);
+    fixture.detectChanges();
+
+    expect(component.completionPercentage()).toBe(33);
+
+    component.updateStatus(initialTasks[0], 'TODO');
+    fixture.detectChanges();
+    expect(component.completionPercentage()).toBe(0);
+
+    const todoTask = { ...initialTasks[0], status: 'TODO' as const };
+    httpMock
+      .expectOne(req => req.url.includes(`/tasks/${initialTasks[0].id}`) && (req.method === 'PATCH' || req.method === 'PUT'))
+      .flush(todoTask);
+    fixture.detectChanges();
+
+    expect(component.completionPercentage()).toBe(0);
+    expect(getProgressBar().getAttribute('aria-valuenow')).toBe('0');
+
+    component.updateStatus(todoTask, 'DONE');
+    fixture.detectChanges();
+    expect(component.completionPercentage()).toBe(33);
+
+    httpMock
+      .expectOne(req => req.url.includes(`/tasks/${todoTask.id}`) && (req.method === 'PATCH' || req.method === 'PUT'))
+      .flush({ message: 'Blocked' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+
+    expect(component.completionPercentage()).toBe(0);
+    expect(getProgressBar().getAttribute('aria-valuenow')).toBe('0');
+  });
+
+  it('should update completionPercentage when deleting a task while tag filter is active', () => {
+    const initialTasks = [
+      makeTask({ id: 't1', title: 'Tagged done', status: 'DONE', tags: [mockTag] }),
+      makeTask({ id: 't2', title: 'Tagged todo', status: 'TODO', tags: [mockTag] }),
+      makeTask({ id: 't3', title: 'Untagged todo', status: 'TODO', tags: [] }),
+    ];
+    initWithTasks(initialTasks);
+
+    component.setTagFilter(mockTag.id);
+    httpMock
+      .expectOne(`${API_URL}/tasks?projectId=${mockProject.id}&tagId=${mockTag.id}`)
+      .flush([initialTasks[0], initialTasks[1]]);
+    httpMock
+      .expectOne(`${API_URL}/tasks?projectId=${mockProject.id}`)
+      .flush(initialTasks);
+    fixture.detectChanges();
+
+    expect(component.completionPercentage()).toBe(33);
+
+    component.confirmDialog.set({
+      type: 'task',
+      id: initialTasks[1].id,
+      title: 'Delete Task',
+      itemName: initialTasks[1].title,
+      message: 'Confirm deletion',
+      confirmButtonText: 'Delete Task',
+      isProcessing: false,
+    });
+    component.executeConfirmAction();
+
+    httpMock
+      .expectOne(req => req.method === 'DELETE' && req.url.endsWith(`/tasks/${initialTasks[1].id}`))
+      .flush({});
+    fixture.detectChanges();
+
+    expect(component.tasks().length).toBe(1);
+    expect(component.completionPercentage()).toBe(50);
+    expect(getProgressBar().getAttribute('aria-valuenow')).toBe('50');
+  });
 });
