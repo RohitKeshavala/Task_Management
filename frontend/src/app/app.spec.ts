@@ -178,6 +178,79 @@ describe('App Component', () => {
     });
   });
 
+  describe('Task Sorting by Due Date', () => {
+    const earlyTask: Task = {
+      id: 'task-early',
+      projectId: 'proj-1',
+      title: 'Early Task',
+      description: 'Early desc',
+      priority: 'MEDIUM',
+      status: 'TODO',
+      dueDate: '2025-01-15',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tags: [],
+    };
+
+    const lateTask: Task = {
+      id: 'task-late',
+      projectId: 'proj-1',
+      title: 'Late Task',
+      description: 'Late desc',
+      priority: 'MEDIUM',
+      status: 'TODO',
+      dueDate: '2025-12-31',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tags: [],
+    };
+
+    const nullDateTask: Task = {
+      id: 'task-null-date',
+      projectId: 'proj-1',
+      title: 'Null Date Task',
+      description: 'Null date desc',
+      priority: 'MEDIUM',
+      status: 'TODO',
+      dueDate: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tags: [],
+    };
+
+    const emptyDateTask: Task = {
+      id: 'task-empty-date',
+      projectId: 'proj-1',
+      title: 'Empty Date Task',
+      description: 'Empty date desc',
+      priority: 'MEDIUM',
+      status: 'TODO',
+      dueDate: '',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tags: [],
+    };
+
+    beforeEach(() => {
+      app.projects.set([sampleProject]);
+      app.selectedProjectId.set(sampleProject.id);
+      app.tasks.set([nullDateTask, lateTask, earlyTask, emptyDateTask]);
+      app.setSortField('dueDate');
+    });
+
+    it('should sort tasks in ascending order by due date with undated tasks at the end', () => {
+      app.sortDirection.set('asc');
+      const sorted = app.sortedTasks();
+      expect(sorted.map(t => t.id)).toEqual(['task-early', 'task-late', 'task-null-date', 'task-empty-date']);
+    });
+
+    it('should sort tasks in descending order by due date with undated tasks at the end', () => {
+      app.sortDirection.set('desc');
+      const sorted = app.sortedTasks();
+      expect(sorted.map(t => t.id)).toEqual(['task-late', 'task-early', 'task-null-date', 'task-empty-date']);
+    });
+  });
+
   describe('Drag and Drop Functionality', () => {
     beforeEach(() => {
       app.projects.set([sampleProject]);
