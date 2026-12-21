@@ -423,6 +423,7 @@ export class App implements OnInit, OnDestroy {
     if (!projId) return;
 
     this.loading.set(true);
+    this.unfilteredSnapshotError.set(false);
     const hasServerFilters = Boolean(this.selectedTagFilter() || this.selectedPriorityFilter());
     const filters: { projectId: string; tagId?: string; priority?: string } = { projectId: projId };
     if (this.selectedTagFilter()) {
@@ -456,7 +457,6 @@ export class App implements OnInit, OnDestroy {
     });
 
     if (hasServerFilters) {
-      this.unfilteredSnapshotError.set(false);
       this.service.getTasks({ projectId: projId }).subscribe({
         next: (unfilteredList) => {
           if (
@@ -483,14 +483,19 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  onProjectChange(id: string): void {
-    this.selectedProjectId.set(id);
-    this.selectedTagFilter.set('');
-    this.selectedPriorityFilter.set('');
+  private resetUnfilteredSnapshot(): void {
+    this.loadTasksRequestId++;
     this.unfilteredSnapshotVersion++;
     this.unfilteredProjectTasks.set([]);
     this.hasUnfilteredSnapshot.set(false);
     this.unfilteredSnapshotError.set(false);
+  }
+
+  onProjectChange(id: string): void {
+    this.selectedProjectId.set(id);
+    this.selectedTagFilter.set('');
+    this.selectedPriorityFilter.set('');
+    this.resetUnfilteredSnapshot();
     this.loadTasks();
   }
 
@@ -994,6 +999,7 @@ export class App implements OnInit, OnDestroy {
         this.selectedProjectId.set(created.id);
         this.selectedTagFilter.set('');
         this.selectedPriorityFilter.set('');
+        this.resetUnfilteredSnapshot();
         this.newProjectName.set('');
         this.newProjectDescription.set('');
         this.showNewProjectModal.set(false);
@@ -1295,10 +1301,12 @@ export class App implements OnInit, OnDestroy {
             this.selectedProjectId.set(remaining[0].id);
             this.selectedTagFilter.set('');
             this.selectedPriorityFilter.set('');
+            this.resetUnfilteredSnapshot();
             this.loadTasks();
           } else {
             this.selectedProjectId.set('');
             this.tasks.set([]);
+            this.resetUnfilteredSnapshot();
           }
           this.showNotification({
             type: 'success',
