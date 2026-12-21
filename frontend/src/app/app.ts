@@ -1079,14 +1079,18 @@ export class App implements OnInit, OnDestroy {
     if (previousStatus === newStatus) return;
 
     // Optimistically update status in local signal state
-    this.tasks.update(list => list.map(t => t.id === task.id ? { ...t, status: newStatus } : t));
-    if (this.hasUnfilteredSnapshot()) {
-      this.unfilteredSnapshotVersion++;
-      this.unfilteredProjectTasks.update(list => list.map(t => t.id === task.id ? { ...t, status: newStatus } : t));
+    const activeProjectId = task.projectId;
+    if (activeProjectId === this.selectedProjectId()) {
+      this.tasks.update(list => list.map(t => t.id === task.id ? { ...t, status: newStatus } : t));
+      if (this.hasUnfilteredSnapshot()) {
+        this.unfilteredSnapshotVersion++;
+        this.unfilteredProjectTasks.update(list => list.map(t => t.id === task.id ? { ...t, status: newStatus } : t));
+      }
     }
 
     this.service.updateTaskStatus(task.id, newStatus).subscribe({
       next: (updated) => {
+        if (activeProjectId !== this.selectedProjectId()) return;
         this.tasks.update(list => list.map(t => t.id === updated.id ? updated : t));
         if (this.hasUnfilteredSnapshot()) {
           this.unfilteredSnapshotVersion++;
@@ -1095,10 +1099,12 @@ export class App implements OnInit, OnDestroy {
       },
       error: (err) => {
         // Roll back optimistic update if request fails
-        this.tasks.update(list => list.map(t => t.id === task.id ? { ...t, status: previousStatus } : t));
-        if (this.hasUnfilteredSnapshot()) {
-          this.unfilteredSnapshotVersion++;
-          this.unfilteredProjectTasks.update(list => list.map(t => t.id === task.id ? { ...t, status: previousStatus } : t));
+        if (activeProjectId === this.selectedProjectId()) {
+          this.tasks.update(list => list.map(t => t.id === task.id ? { ...t, status: previousStatus } : t));
+          if (this.hasUnfilteredSnapshot()) {
+            this.unfilteredSnapshotVersion++;
+            this.unfilteredProjectTasks.update(list => list.map(t => t.id === task.id ? { ...t, status: previousStatus } : t));
+          }
         }
         const errorObj = err.error || {};
         const message = errorObj.message || errorObj.error || err.message || 'Unknown error';
@@ -1313,13 +1319,16 @@ export class App implements OnInit, OnDestroy {
         }
       });
     } else if (state.type === 'task') {
+      const projectId = this.selectedProjectId();
       this.service.deleteTask(state.id).subscribe({
         next: () => {
           this.closeConfirmDialog();
-          this.tasks.update(list => list.filter(t => t.id !== state.id));
-          if (this.hasUnfilteredSnapshot()) {
-            this.unfilteredSnapshotVersion++;
-            this.unfilteredProjectTasks.update(list => list.filter(t => t.id !== state.id));
+          if (projectId === this.selectedProjectId()) {
+            this.tasks.update(list => list.filter(t => t.id !== state.id));
+            if (this.hasUnfilteredSnapshot()) {
+              this.unfilteredSnapshotVersion++;
+              this.unfilteredProjectTasks.update(list => list.filter(t => t.id !== state.id));
+            }
           }
           this.showNotification({
             type: 'success',
