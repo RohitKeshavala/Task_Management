@@ -223,6 +223,7 @@ export class App implements OnInit, OnDestroy {
   // Unfiltered tasks snapshot for accurate project-wide progress when server filters are active
   private unfilteredProjectTasks = signal<Task[]>([]);
   private hasUnfilteredSnapshot = signal<boolean>(false);
+  unfilteredSnapshotError = signal<boolean>(false);
 
   // Computed columns
   selectedProject = computed(() => 
@@ -230,18 +231,21 @@ export class App implements OnInit, OnDestroy {
   );
 
   // Source tasks for project completion metrics (unaffected by search, priority, or tag filters)
-  private projectCompletionTasks = computed<Task[]>(() => {
+  private projectCompletionTasks = computed<Task[] | null>(() => {
     const hasServerFilters = Boolean(this.selectedTagFilter() || this.selectedPriorityFilter());
-    if (hasServerFilters && this.hasUnfilteredSnapshot()) {
-      return this.unfilteredProjectTasks();
+    if (hasServerFilters) {
+      return this.hasUnfilteredSnapshot() ? this.unfilteredProjectTasks() : null;
     }
     return this.tasks();
   });
 
-  // Project completion percentage rounded to nearest integer (0 when empty)
+  // Whether whole-project completion data is available for display
+  hasCompletionProgress = computed<boolean>(() => this.projectCompletionTasks() !== null);
+
+  // Project completion percentage rounded to nearest integer (0 when empty or unavailable)
   completionPercentage = computed<number>(() => {
     const allTasks = this.projectCompletionTasks();
-    if (allTasks.length === 0) return 0;
+    if (!allTasks || allTasks.length === 0) return 0;
     const doneCount = allTasks.filter(t => t.status === 'DONE').length;
     return Math.round((doneCount / allTasks.length) * 100);
   });
@@ -435,6 +439,7 @@ export class App implements OnInit, OnDestroy {
         if (!hasServerFilters) {
           this.unfilteredProjectTasks.set(taskList);
           this.hasUnfilteredSnapshot.set(true);
+          this.unfilteredSnapshotError.set(false);
         }
         this.loading.set(false);
       },
@@ -445,14 +450,21 @@ export class App implements OnInit, OnDestroy {
     });
 
     if (hasServerFilters) {
+      this.unfilteredSnapshotError.set(false);
       this.service.getTasks({ projectId: projId }).subscribe({
         next: (unfilteredList) => {
           if (this.selectedProjectId() === projId) {
             this.unfilteredProjectTasks.set(unfilteredList);
             this.hasUnfilteredSnapshot.set(true);
+            this.unfilteredSnapshotError.set(false);
           }
         },
         error: (err) => {
+          if (this.selectedProjectId() === projId) {
+            this.unfilteredProjectTasks.set([]);
+            this.hasUnfilteredSnapshot.set(false);
+            this.unfilteredSnapshotError.set(true);
+          }
           console.warn('Could not load unfiltered project tasks:', err);
         }
       });
@@ -465,6 +477,7 @@ export class App implements OnInit, OnDestroy {
     this.selectedPriorityFilter.set('');
     this.unfilteredProjectTasks.set([]);
     this.hasUnfilteredSnapshot.set(false);
+    this.unfilteredSnapshotError.set(false);
     this.loadTasks();
   }
 
