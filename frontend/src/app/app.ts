@@ -220,10 +220,33 @@ export class App implements OnInit, OnDestroy {
   newProjectName = signal<string>('');
   newProjectDescription = signal<string>('');
 
+  // Unfiltered tasks snapshot for accurate project-wide progress when server filters are active
+  private unfilteredProjectTasks = signal<Task[]>([]);
+  private hasUnfilteredSnapshot = signal<boolean>(false);
+  unfilteredSnapshotError = signal<boolean>(false);
+  private loadTasksRequestId = 0;
+  private unfilteredSnapshotVersion = 0;
+
   // Computed columns
   selectedProject = computed(() => 
     this.projects().find(p => p.id === this.selectedProjectId()) || null
   );
+
+  // Source tasks for project completion metrics (unaffected by search, priority, or tag filters)
+  private projectCompletionTasks = computed<Task[] | null>(() => {
+    return this.hasUnfilteredSnapshot() ? this.unfilteredProjectTasks() : null;
+  });
+
+  // Whether whole-project completion data is available for display
+  hasCompletionProgress = computed<boolean>(() => this.projectCompletionTasks() !== null);
+
+  // Project completion percentage rounded to nearest integer (0 when empty or unavailable)
+  completionPercentage = computed<number>(() => {
+    const allTasks = this.projectCompletionTasks();
+    if (!allTasks || allTasks.length === 0) return 0;
+    const doneCount = allTasks.filter(t => t.status === 'DONE').length;
+    return Math.round((doneCount / allTasks.length) * 100);
+  });
 
   // Filtered tasks combining priority, tags, and live keyword search
   filteredTasks = computed(() => {
@@ -395,9 +418,13 @@ export class App implements OnInit, OnDestroy {
 
   loadTasks(): void {
     const projId = this.selectedProjectId();
+    const requestId = ++this.loadTasksRequestId;
+    const snapshotVersion = this.unfilteredSnapshotVersion;
     if (!projId) return;
 
     this.loading.set(true);
+    this.unfilteredSnapshotError.set(false);
+    const hasServerFilters = Boolean(this.selectedTagFilter() || this.selectedPriorityFilter());
     const filters: { projectId: string; tagId?: string; priority?: string } = { projectId: projId };
     if (this.selectedTagFilter()) {
       filters.tagId = this.selectedTagFilter();
@@ -408,20 +435,67 @@ export class App implements OnInit, OnDestroy {
 
     this.service.getTasks(filters).subscribe({
       next: (taskList) => {
+        if (requestId !== this.loadTasksRequestId || this.selectedProjectId() !== projId) return;
         this.tasks.set(taskList);
+        if (!hasServerFilters && snapshotVersion === this.unfilteredSnapshotVersion) {
+          this.unfilteredProjectTasks.set(taskList);
+          this.hasUnfilteredSnapshot.set(true);
+          this.unfilteredSnapshotError.set(false);
+        }
         this.loading.set(false);
       },
       error: (err) => {
+        if (requestId !== this.loadTasksRequestId || this.selectedProjectId() !== projId) return;
         this.errorMessage.set('Failed to load tasks.');
+        if (!hasServerFilters && snapshotVersion === this.unfilteredSnapshotVersion) {
+          this.unfilteredProjectTasks.set([]);
+          this.hasUnfilteredSnapshot.set(false);
+          this.unfilteredSnapshotError.set(true);
+        }
         this.loading.set(false);
       }
     });
+
+    if (hasServerFilters) {
+      this.service.getTasks({ projectId: projId }).subscribe({
+        next: (unfilteredList) => {
+          if (
+            requestId !== this.loadTasksRequestId ||
+            snapshotVersion !== this.unfilteredSnapshotVersion ||
+            this.selectedProjectId() !== projId
+          ) return;
+          this.unfilteredProjectTasks.set(unfilteredList);
+          this.hasUnfilteredSnapshot.set(true);
+          this.unfilteredSnapshotError.set(false);
+        },
+        error: (err) => {
+          if (
+            requestId !== this.loadTasksRequestId ||
+            snapshotVersion !== this.unfilteredSnapshotVersion ||
+            this.selectedProjectId() !== projId
+          ) return;
+          this.unfilteredProjectTasks.set([]);
+          this.hasUnfilteredSnapshot.set(false);
+          this.unfilteredSnapshotError.set(true);
+          console.warn('Could not load unfiltered project tasks:', err);
+        }
+      });
+    }
+  }
+
+  private resetUnfilteredSnapshot(): void {
+    this.loadTasksRequestId++;
+    this.unfilteredSnapshotVersion++;
+    this.unfilteredProjectTasks.set([]);
+    this.hasUnfilteredSnapshot.set(false);
+    this.unfilteredSnapshotError.set(false);
   }
 
   onProjectChange(id: string): void {
     this.selectedProjectId.set(id);
     this.selectedTagFilter.set('');
     this.selectedPriorityFilter.set('');
+    this.resetUnfilteredSnapshot();
     this.loadTasks();
   }
 
@@ -925,6 +999,7 @@ export class App implements OnInit, OnDestroy {
         this.selectedProjectId.set(created.id);
         this.selectedTagFilter.set('');
         this.selectedPriorityFilter.set('');
+        this.resetUnfilteredSnapshot();
         this.newProjectName.set('');
         this.newProjectDescription.set('');
         this.showNewProjectModal.set(false);
@@ -969,8 +1044,16 @@ export class App implements OnInit, OnDestroy {
         const matchesPriority = !activePriority || created.priority === activePriority;
 
         if (matchesTag && matchesPriority) {
-          this.tasks.update(list => [created, ...list]);
-        } else {
+          if (projId === this.selectedProjectId()) {
+            this.tasks.update(list => [created, ...list]);
+            if (this.hasUnfilteredSnapshot()) {
+              this.unfilteredSnapshotVersion++;
+              this.unfilteredProjectTasks.update(list =>
+                list.some(t => t.id === created.id) ? list : [created, ...list]
+              );
+            }
+          }
+        } else if (projId === this.selectedProjectId()) {
           this.selectedTagFilter.set('');
           this.selectedPriorityFilter.set('');
           this.loadTasks();
@@ -1002,15 +1085,33 @@ export class App implements OnInit, OnDestroy {
     if (previousStatus === newStatus) return;
 
     // Optimistically update status in local signal state
-    this.tasks.update(list => list.map(t => t.id === task.id ? { ...t, status: newStatus } : t));
+    const activeProjectId = task.projectId;
+    if (activeProjectId === this.selectedProjectId()) {
+      this.tasks.update(list => list.map(t => t.id === task.id ? { ...t, status: newStatus } : t));
+      if (this.hasUnfilteredSnapshot()) {
+        this.unfilteredSnapshotVersion++;
+        this.unfilteredProjectTasks.update(list => list.map(t => t.id === task.id ? { ...t, status: newStatus } : t));
+      }
+    }
 
     this.service.updateTaskStatus(task.id, newStatus).subscribe({
       next: (updated) => {
+        if (activeProjectId !== this.selectedProjectId()) return;
         this.tasks.update(list => list.map(t => t.id === updated.id ? updated : t));
+        if (this.hasUnfilteredSnapshot()) {
+          this.unfilteredSnapshotVersion++;
+          this.unfilteredProjectTasks.update(list => list.map(t => t.id === updated.id ? updated : t));
+        }
       },
       error: (err) => {
         // Roll back optimistic update if request fails
-        this.tasks.update(list => list.map(t => t.id === task.id ? { ...t, status: previousStatus } : t));
+        if (activeProjectId === this.selectedProjectId()) {
+          this.tasks.update(list => list.map(t => t.id === task.id ? { ...t, status: previousStatus } : t));
+          if (this.hasUnfilteredSnapshot()) {
+            this.unfilteredSnapshotVersion++;
+            this.unfilteredProjectTasks.update(list => list.map(t => t.id === task.id ? { ...t, status: previousStatus } : t));
+          }
+        }
         const errorObj = err.error || {};
         const message = errorObj.message || errorObj.error || err.message || 'Unknown error';
         const blockerTasks = errorObj.blockingTasks || [];
@@ -1200,10 +1301,12 @@ export class App implements OnInit, OnDestroy {
             this.selectedProjectId.set(remaining[0].id);
             this.selectedTagFilter.set('');
             this.selectedPriorityFilter.set('');
+            this.resetUnfilteredSnapshot();
             this.loadTasks();
           } else {
             this.selectedProjectId.set('');
             this.tasks.set([]);
+            this.resetUnfilteredSnapshot();
           }
           this.showNotification({
             type: 'success',
@@ -1224,10 +1327,17 @@ export class App implements OnInit, OnDestroy {
         }
       });
     } else if (state.type === 'task') {
+      const projectId = this.selectedProjectId();
       this.service.deleteTask(state.id).subscribe({
         next: () => {
           this.closeConfirmDialog();
-          this.tasks.update(list => list.filter(t => t.id !== state.id));
+          if (projectId === this.selectedProjectId()) {
+            this.tasks.update(list => list.filter(t => t.id !== state.id));
+            if (this.hasUnfilteredSnapshot()) {
+              this.unfilteredSnapshotVersion++;
+              this.unfilteredProjectTasks.update(list => list.filter(t => t.id !== state.id));
+            }
+          }
           this.showNotification({
             type: 'success',
             title: 'Task Deleted',

@@ -166,6 +166,29 @@
         <span class="stat-pill stat-todo">Todo: {{ todoTasks().length }}</span>
         <span class="stat-pill stat-prog">In Progress: {{ inProgressTasks().length }}</span>
         <span class="stat-pill stat-done">Done: {{ doneTasks().length }}</span>
+        <div class="project-progress-wrap">
+          <ng-container *ngIf="hasCompletionProgress(); else progressUnavailable">
+            <span class="stat-pill stat-progress">{{ completionPercentage() }}% Complete</span>
+            <div
+              class="project-progress-track"
+              role="progressbar"
+              [attr.aria-valuenow]="completionPercentage()"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-label]="'Project completion: ' + completionPercentage() + '%'">
+              <div
+                class="project-progress-fill"
+                [class.complete]="completionPercentage() === 100"
+                [style.width.%]= "completionPercentage()">
+              </div>
+            </div>
+          </ng-container>
+          <ng-template #progressUnavailable>
+            <span class="stat-pill stat-progress" aria-live="polite">
+              {{ unfilteredSnapshotError() ? 'Progress unavailable' : 'Loading progress...' }}
+            </span>
+          </ng-template>
+        </div>
       </div>
     </div>
 
