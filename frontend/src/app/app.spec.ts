@@ -251,6 +251,206 @@ describe('App Component', () => {
     });
   });
 
+  describe('Overdue Filter Toggle', () => {
+    const daysFromToday = (offsetDays: number): string => {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return formatDateToISO(d);
+    };
+
+    const overdueTodoTask: Task = {
+      id: 'task-overdue-todo',
+      projectId: 'proj-1',
+      title: 'Fix login bug',
+      description: 'Urgent production issue',
+      priority: 'HIGH',
+      status: 'TODO',
+      dueDate: daysFromToday(-5),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tags: [],
+    };
+
+    const overdueProgressTask: Task = {
+      id: 'task-overdue-prog',
+      projectId: 'proj-1',
+      title: 'Deploy hotfix',
+      description: 'Roll out patch',
+      priority: 'MEDIUM',
+      status: 'IN_PROGRESS',
+      dueDate: daysFromToday(-10),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tags: [],
+    };
+
+    const overdueDoneTask: Task = {
+      id: 'task-overdue-done',
+      projectId: 'proj-1',
+      title: 'Completed past task',
+      description: 'Already finished',
+      priority: 'LOW',
+      status: 'DONE',
+      dueDate: daysFromToday(-3),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tags: [],
+    };
+
+    const undatedTask: Task = {
+      id: 'task-undated',
+      projectId: 'proj-1',
+      title: 'Backlog item',
+      description: 'No deadline',
+      priority: 'LOW',
+      status: 'TODO',
+      dueDate: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tags: [],
+    };
+
+    const emptyDateTask: Task = {
+      id: 'task-empty-due',
+      projectId: 'proj-1',
+      title: 'Open item',
+      description: 'Empty due date',
+      priority: 'LOW',
+      status: 'TODO',
+      dueDate: '',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tags: [],
+    };
+
+    const futureTask: Task = {
+      id: 'task-future',
+      projectId: 'proj-1',
+      title: 'Upcoming milestone',
+      description: 'Due later',
+      priority: 'MEDIUM',
+      status: 'TODO',
+      dueDate: daysFromToday(5),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tags: [],
+    };
+
+    beforeEach(() => {
+      app.projects.set([sampleProject]);
+      app.selectedProjectId.set(sampleProject.id);
+      app.tasks.set([
+        overdueTodoTask,
+        overdueProgressTask,
+        overdueDoneTask,
+        undatedTask,
+        emptyDateTask,
+        futureTask,
+      ]);
+      fixture.detectChanges();
+    });
+
+    it('should count only overdue non-DONE tasks with due dates and update reactively', () => {
+      expect(app.overdueCount()).toBe(2);
+      const badge = fixture.nativeElement.querySelector('.overdue-count-badge') as HTMLElement;
+      expect(badge.textContent?.trim()).toBe('2');
+
+      // Mark an overdue task as DONE
+      app.tasks.update(list =>
+        list.map(t => t.id === overdueTodoTask.id ? { ...t, status: 'DONE' } : t)
+      );
+      fixture.detectChanges();
+      expect(app.overdueCount()).toBe(1);
+      expect(badge.textContent?.trim()).toBe('1');
+
+      // Move a future task into the past
+      app.tasks.update(list =>
+        list.map(t => t.id === futureTask.id ? { ...t, dueDate: daysFromToday(-2) } : t)
+      );
+      fixture.detectChanges();
+      expect(app.overdueCount()).toBe(2);
+      expect(badge.textContent?.trim()).toBe('2');
+    });
+
+    it('should filter displayed tasks and CSV export to only overdue tasks when toggled on', () => {
+      const btn = fixture.nativeElement.querySelector('.overdue-filter-chip') as HTMLButtonElement;
+      expect(btn.getAttribute('aria-pressed')).toBe('false');
+      expect(btn.classList.contains('active')).toBe(false);
+
+      btn.click();
+      fixture.detectChanges();
+
+      expect(app.overdueOnly()).toBe(true);
+      expect(btn.getAttribute('aria-pressed')).toBe('true');
+      expect(btn.classList.contains('active')).toBe(true);
+      expect(app.todoTasks().map(t => t.id)).toEqual([overdueTodoTask.id]);
+      expect(app.inProgressTasks().map(t => t.id)).toEqual([overdueProgressTask.id]);
+      expect(app.doneTasks()).toEqual([]);
+
+      const cards = Array.from(fixture.nativeElement.querySelectorAll('.task-card')) as HTMLElement[];
+      expect(cards.map(c => c.getAttribute('data-task-id'))).toEqual([
+        overdueTodoTask.id,
+        overdueProgressTask.id,
+      ]);
+
+      // CSV export should reflect the filtered overdue list
+      spyOn(URL, 'createObjectURL').and.returnValue('blob:mock');
+      spyOn(URL, 'revokeObjectURL');
+      spyOn(HTMLAnchorElement.prototype, 'click');
+      app.exportTasksToCsv();
+      expect(app.activeNotification()?.message).toContain('Exported 2 tasks');
+
+      // Clicking again disables the filter
+      btn.click();
+      fixture.detectChanges();
+      expect(app.overdueOnly()).toBe(false);
+      expect(btn.getAttribute('aria-pressed')).toBe('false');
+      expect(app.filteredTasks().length).toBe(6);
+    });
+
+    it('should combine overdue toggle with search query and sorting', () => {
+      app.toggleOverdueFilter();
+      app.setSortField('dueDate');
+      app.sortDirection.set('asc');
+      expect(app.sortedTasks().map(t => t.id)).toEqual([
+        overdueProgressTask.id,
+        overdueTodoTask.id,
+      ]);
+
+      app.sortDirection.set('desc');
+      expect(app.sortedTasks().map(t => t.id)).toEqual([
+        overdueTodoTask.id,
+        overdueProgressTask.id,
+      ]);
+
+      app.onSearchInput('login');
+      expect(app.sortedTasks().map(t => t.id)).toEqual([overdueTodoTask.id]);
+    });
+
+    it('should increment activeFilterCount when enabled and reset on clearAllFilters', () => {
+      spyOn(service, 'getTasks').and.returnValue(of([]));
+      expect(app.activeFilterCount()).toBe(0);
+
+      app.toggleOverdueFilter();
+      expect(app.activeFilterCount()).toBe(1);
+
+      app.onSearchInput('bug');
+      app.setSortField('priority');
+      expect(app.activeFilterCount()).toBe(3);
+
+      fixture.detectChanges();
+      const clearBtn = fixture.nativeElement.querySelector('.btn-clear-filters') as HTMLButtonElement;
+      expect(clearBtn).toBeTruthy();
+      clearBtn.click();
+      fixture.detectChanges();
+
+      expect(app.overdueOnly()).toBe(false);
+      expect(app.searchQuery()).toBe('');
+      expect(app.selectedSortField()).toBe('');
+      expect(app.activeFilterCount()).toBe(0);
+    });
+  });
+
   describe('Drag and Drop Functionality', () => {
     beforeEach(() => {
       app.projects.set([sampleProject]);

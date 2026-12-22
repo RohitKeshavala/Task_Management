@@ -356,6 +356,30 @@
           </div>
         </div>
 
+        <!-- Elegant Vertical Separator -->
+        <div class="filter-divider" role="separator" aria-orientation="vertical"></div>
+
+        <!-- 5. Overdue Filter Group -->
+        <div class="filter-group overdue-filter-group" role="group" aria-label="Filter by overdue status">
+          <div class="filter-group-header">
+            <span class="filter-group-icon" aria-hidden="true">⏰</span>
+            <span class="filter-group-label">Due:</span>
+          </div>
+          <div class="filter-pills-wrap">
+            <button 
+              type="button"
+              class="filter-chip overdue-filter-chip" 
+              [class.active]="overdueOnly()"
+              (click)="toggleOverdueFilter()"
+              [attr.aria-pressed]="overdueOnly()"
+              title="Show only overdue tasks">
+              <span class="overdue-filter-dot" aria-hidden="true"></span>
+              <span>Overdue</span>
+              <span class="overdue-count-badge" [class.has-overdue]="overdueCount() > 0">{{ overdueCount() }}</span>
+            </button>
+          </div>
+        </div>
+
       </div>
 
       <!-- Right: Active Filter Summary & Export Actions -->

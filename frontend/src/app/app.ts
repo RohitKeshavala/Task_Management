@@ -77,6 +77,7 @@ export class App implements OnInit, OnDestroy {
   selectedTagFilter = signal<string>('');
   selectedPriorityFilter = signal<TaskPriority | ''>('');
   searchQuery = signal<string>('');
+  overdueOnly = signal<boolean>(false);
   selectedSortField = signal<TaskSortField>('');
   sortDirection = signal<SortDirection>('asc');
   activeFilterCount = computed<number>(() => {
@@ -84,6 +85,7 @@ export class App implements OnInit, OnDestroy {
     if (this.selectedPriorityFilter()) count++;
     if (this.selectedTagFilter()) count++;
     if (this.searchQuery().trim()) count++;
+    if (this.overdueOnly()) count++;
     if (this.selectedSortField()) count++;
     return count;
   });
@@ -248,12 +250,24 @@ export class App implements OnInit, OnDestroy {
     return Math.round((doneCount / allTasks.length) * 100);
   });
 
-  // Filtered tasks combining priority, tags, and live keyword search
+  // Reactive count of currently overdue tasks using existing isTaskOverdue logic
+  overdueCount = computed<number>(() =>
+    this.tasks().filter(task => this.isTaskOverdue(task)).length
+  );
+
+  // Filtered tasks combining priority, tags, overdue toggle, and live keyword search
   filteredTasks = computed(() => {
     const query = this.searchQuery().trim().toLowerCase();
-    if (!query) return this.tasks();
+    const onlyOverdue = this.overdueOnly();
+    let list = this.tasks();
 
-    return this.tasks().filter(task => {
+    if (onlyOverdue) {
+      list = list.filter(task => this.isTaskOverdue(task));
+    }
+
+    if (!query) return list;
+
+    return list.filter(task => {
       const matchTitle = (task.title || '').toLowerCase().includes(query);
       const matchDesc = (task.description || '').toLowerCase().includes(query);
       const matchTag = task.tags?.some(tag => tag.name.toLowerCase().includes(query)) ?? false;
@@ -525,10 +539,15 @@ export class App implements OnInit, OnDestroy {
     this.sortDirection.update(dir => dir === 'asc' ? 'desc' : 'asc');
   }
 
+  toggleOverdueFilter(): void {
+    this.overdueOnly.update(current => !current);
+  }
+
   clearAllFilters(): void {
     this.selectedPriorityFilter.set('');
     this.selectedTagFilter.set('');
     this.searchQuery.set('');
+    this.overdueOnly.set(false);
     this.selectedSortField.set('');
     this.sortDirection.set('asc');
     this.loadTasks();
