@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { TaskService } from '../services/taskService.js';
 import { TagService } from '../services/tagService.js';
 import { DependencyService } from '../services/dependencyService.js';
+import { CommentService } from '../services/commentService.js';
 import { AssociateTagSchema, AddDependencySchema } from '../types/index.js';
 import { requireRole } from '../middleware/auth.js';
 
@@ -181,6 +182,46 @@ taskRouter.get('/:id/blockers', (req: Request, res: Response, next: NextFunction
     const taskId = String(req.params.id);
     const blockers = DependencyService.getBlockers(taskId);
     res.json(blockers);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET comments for a task (optional ?q= search keyword)
+taskRouter.get('/:id/comments', (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const taskId = String(req.params.id);
+    const search = typeof req.query.q === 'string' ? req.query.q : undefined;
+    const comments = CommentService.getByTaskId(taskId, search);
+    res.json(comments);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST add comment to a task
+taskRouter.post('/:id/comments', requireRole(['ADMIN', 'MEMBER']), (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const taskId = String(req.params.id);
+    const created = CommentService.create(taskId, req.body);
+    res.status(201).json(created);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE remove a comment from a task
+// INTENTIONAL BUG (HIGH - Authorization Bypass): missing requireRole(['ADMIN', 'MEMBER']) guard
+taskRouter.delete('/:id/comments/:commentId', (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const taskId = String(req.params.id);
+    const commentId = String(req.params.commentId);
+    const deleted = CommentService.delete(taskId, commentId);
+    if (!deleted) {
+      res.status(404).json({ error: `Comment with ID ${commentId} not found on task ${taskId}` });
+      return;
+    }
+    res.status(204).send();
   } catch (err) {
     next(err);
   }

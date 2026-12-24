@@ -391,6 +391,7 @@
                 </button>
               </div>
               <div class="task-card-actions" *ngIf="canMutateTasks()">
+                <button class="btn-card-dep" (click)="$event.stopPropagation(); openCommentsModal(task)" draggable="false" title="View & Add Comments">💬</button>
                 <button class="btn-card-dep" (click)="$event.stopPropagation(); openDependencyModal(task)" draggable="false" title="Manage Dependencies & Blockers">🔗</button>
                 <button class="btn-card-del" (click)="deleteTask(task.id)" draggable="false" title="Delete task">✕</button>
               </div>
@@ -479,6 +480,7 @@
                 </button>
               </div>
               <div class="task-card-actions" *ngIf="canMutateTasks()">
+                <button class="btn-card-dep" (click)="$event.stopPropagation(); openCommentsModal(task)" draggable="false" title="View & Add Comments">💬</button>
                 <button class="btn-card-dep" (click)="$event.stopPropagation(); openDependencyModal(task)" draggable="false" title="Manage Dependencies & Blockers">🔗</button>
                 <button class="btn-card-del" (click)="deleteTask(task.id)" draggable="false" title="Delete task">✕</button>
               </div>
@@ -567,6 +569,7 @@
                 </button>
               </div>
               <div class="task-card-actions" *ngIf="canMutateTasks()">
+                <button class="btn-card-dep" (click)="$event.stopPropagation(); openCommentsModal(task)" draggable="false" title="View & Add Comments">💬</button>
                 <button class="btn-card-dep" (click)="$event.stopPropagation(); openDependencyModal(task)" draggable="false" title="Manage Dependencies & Blockers">🔗</button>
                 <button class="btn-card-del" (click)="deleteTask(task.id)" draggable="false" title="Delete task">✕</button>
               </div>
@@ -1090,4 +1093,13 @@
     (close)="closeUserManagementModal()"
     (roleChanged)="onUserRoleChanged($event)">
   </app-user-management>
+
+  <!-- Task Comments Modal -->
+  <app-task-comments
+    [isOpen]="showCommentsModal()"
+    [task]="selectedCommentsTask()"
+    [authorName]="currentUser()?.username || 'Anonymous'"
+    [canMutate]="canMutateTasks()"
+    (close)="closeCommentsModal()">
+  </app-task-comments>
 </div>

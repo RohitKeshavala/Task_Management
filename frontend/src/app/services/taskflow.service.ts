@@ -9,6 +9,8 @@ import {
   TaskStatus,
   Tag,
   CreateTagDto,
+  TaskComment,
+  CreateCommentDto,
   UserRole,
   User,
   AuthResponse,
@@ -230,5 +232,22 @@ export class TaskFlowService {
 
   getTaskBlockers(taskId: string): Observable<Task[]> {
     return this.http.get<Task[]>(`${this.apiUrl}/tasks/${taskId}/blockers`);
+  }
+
+  // Task Comments
+  getTaskComments(taskId: string, search?: string): Observable<TaskComment[]> {
+    let params = new HttpParams();
+    if (search && search.trim()) {
+      params = params.set('q', search.trim());
+    }
+    return this.http.get<TaskComment[]>(`${this.apiUrl}/tasks/${taskId}/comments`, { params });
+  }
+
+  addTaskComment(taskId: string, dto: CreateCommentDto): Observable<TaskComment> {
+    return this.http.post<TaskComment>(`${this.apiUrl}/tasks/${taskId}/comments`, dto);
+  }
+
+  deleteTaskComment(taskId: string, commentId: string): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/tasks/${taskId}/comments/${commentId}`);
   }
 }

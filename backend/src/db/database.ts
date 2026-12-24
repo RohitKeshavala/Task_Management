@@ -69,6 +69,15 @@ export function initDatabase(dbPath?: string): Database.Database {
       FOREIGN KEY (dependsOnTaskId) REFERENCES tasks(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS task_comments (
+      id TEXT PRIMARY KEY,
+      taskId TEXT NOT NULL,
+      author TEXT NOT NULL,
+      body TEXT NOT NULL,
+      createdAt TEXT NOT NULL,
+      FOREIGN KEY (taskId) REFERENCES tasks(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       username TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -87,6 +96,7 @@ export function initDatabase(dbPath?: string): Database.Database {
     CREATE INDEX IF NOT EXISTS idx_task_tags_tagId ON task_tags(tagId);
     CREATE INDEX IF NOT EXISTS idx_task_dependencies_taskId ON task_dependencies(taskId);
     CREATE INDEX IF NOT EXISTS idx_task_dependencies_dependsOnTaskId ON task_dependencies(dependsOnTaskId);
+    CREATE INDEX IF NOT EXISTS idx_task_comments_taskId ON task_comments(taskId);
   `);
 
   // Seed sample data if empty

@@ -1,0 +1,74 @@
+<div
+  class="comments-modal-backdrop"
+  *ngIf="isOpen() && task()"
+  (click)="onBackdropClick($event)"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="comments-modal-title">
+  <div class="comments-modal-card">
+    <div class="comments-modal-header">
+      <div>
+        <h3 id="comments-modal-title">Task Comments</h3>
+        <p class="comments-task-subtitle">{{ task()?.title }}</p>
+      </div>
+      <button type="button" class="btn-close-comments" (click)="onClose()" aria-label="Close comments modal">✕</button>
+    </div>
+
+    <div class="comments-search-row">
+      <input
+        type="text"
+        class="comments-input"
+        placeholder="Search comments..."
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+        (keyup.enter)="onSearch()" />
+      <button type="button" class="btn-comments-secondary" (click)="onSearch()">Search</button>
+    </div>
+
+    <div class="comments-error" *ngIf="errorMessage()">
+      {{ errorMessage() }}
+    </div>
+
+    <div class="comments-list" *ngIf="!loading(); else loadingTpl">
+      <div class="comment-empty" *ngIf="comments().length === 0">
+        No comments yet. Start the discussion below.
+      </div>
+
+      <article class="comment-item" *ngFor="let comment of comments()">
+        <div class="comment-meta">
+          <span class="comment-author">{{ comment.author }}</span>
+          <span class="comment-date">{{ comment.createdAt | date:'short' }}</span>
+          <button
+            *ngIf="canMutate()"
+            type="button"
+            class="btn-comment-delete"
+            (click)="deleteComment(comment.id)"
+            title="Delete comment">
+            Delete
+          </button>
+        </div>
+        <p class="comment-body">{{ comment.body }}</p>
+      </article>
+    </div>
+
+    <ng-template #loadingTpl>
+      <div class="comment-empty">Loading comments...</div>
+    </ng-template>
+
+    <div class="comments-composer" *ngIf="canMutate()">
+      <textarea
+        class="comments-textarea"
+        rows="2"
+        placeholder="Write a comment..."
+        [ngModel]="newCommentBody()"
+        (ngModelChange)="newCommentBody.set($event)"></textarea>
+      <button
+        type="button"
+        class="btn-comments-primary"
+        [disabled]="submitting() || !newCommentBody().trim()"
+        (click)="addComment()">
+        {{ submitting() ? 'Posting...' : 'Post Comment' }}
+      </button>
+    </div>
+  </div>
+</div>
