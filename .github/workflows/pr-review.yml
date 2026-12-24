@@ -45,7 +45,7 @@ jobs:
           repository: RohitKeshavala/PR_Review_Bot
           token: ${{ secrets.PR_BOT_READ_TOKEN }} # Secret stored in caller repo settings
           path: .pr-bot-runner
-          ref: feat-issue-to-pr
+          ref: feat-opencode-agent-flow
 
       # 3. Run the review bot composite action directly from the cloned folder
       - name: Run Review Bot
@@ -84,7 +84,7 @@ jobs:
           repository: RohitKeshavala/PR_Review_Bot
           token: ${{ secrets.PR_BOT_READ_TOKEN }}
           path: .pr-bot-runner
-          ref: feat-issue-to-pr
+          ref: feat-opencode-agent-flow
 
       # 3. Run the bot in issue-fix mode
       - name: Run Issue-to-PR Bot
@@ -94,5 +94,6 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           target-path: '.'
           mode: 'issue-fix'
-          base-branch: 'feat/testing-issue-to-pr' # Optional override (or use `base:develop` in comment / `target:develop` label)
+          base-branch: 'feat/testing-opencode-flow' # Optional override (or use `base:develop` in comment / `target:develop` label)
           verify-command: 'npm --prefix backend ci && npm --prefix frontend ci && npm run build:backend && npm run build:frontend'
+          enable-self-review: 'true'
