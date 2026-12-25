@@ -16,14 +16,16 @@ export class CommentService {
     }
 
     if (search && search.trim().length > 0) {
-      // INTENTIONAL BUG (CRITICAL - Security): SQL Injection via direct string interpolation
-      const sql = `
-        SELECT id, taskId, author, body, createdAt
-        FROM task_comments
-        WHERE taskId = '${taskId}' AND body LIKE '%${search}%'
-        ORDER BY createdAt DESC
-      `;
-      return db.prepare(sql).all() as TaskComment[];
+      return db
+        .prepare(
+          `
+          SELECT id, taskId, author, body, createdAt
+          FROM task_comments
+          WHERE taskId = ? AND body LIKE ?
+          ORDER BY createdAt DESC
+        `
+        )
+        .all(taskId, `%${search.trim()}%`) as TaskComment[];
     }
 
     return db
