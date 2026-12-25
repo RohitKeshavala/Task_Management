@@ -43,6 +43,19 @@ export interface TaskDependency {
   dependsOnTaskId: string;
 }
 
+export interface TaskComment {
+  id: string;
+  taskId: string;
+  author: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface CreateCommentDto {
+  author: string;
+  body: string;
+}
+
 export interface CreateProjectDto {
   name: string;
   description?: string;

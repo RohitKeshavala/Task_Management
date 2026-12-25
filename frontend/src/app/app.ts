@@ -6,6 +6,7 @@ import { Project, Task, TaskPriority, TaskStatus, Tag, UserRole, User } from './
 import { ProfileComponent } from './components/profile/profile.component';
 import { AuthModalComponent } from './components/auth/auth-modal.component';
 import { UserManagementComponent } from './components/user-management/user-management.component';
+import { TaskCommentsComponent } from './components/comments/task-comments.component';
 
 export interface CalendarCell {
   day: number;
@@ -46,7 +47,7 @@ export function formatDateToISO(d: Date): string {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, ProfileComponent, AuthModalComponent, UserManagementComponent],
+  imports: [CommonModule, FormsModule, ProfileComponent, AuthModalComponent, UserManagementComponent, TaskCommentsComponent],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
@@ -98,6 +99,8 @@ export class App implements OnInit, OnDestroy {
   showProfileModal = signal<boolean>(false);
   showAuthModal = signal<boolean>(false);
   showUserManagementModal = signal<boolean>(false);
+  showCommentsModal = signal<boolean>(false);
+  selectedCommentsTask = signal<Task | null>(null);
 
   currentUser = this.service.currentUser;
   isAuthenticated = this.service.isAuthenticated;
@@ -1265,5 +1268,15 @@ export class App implements OnInit, OnDestroy {
       icon: '✓',
       durationMs: 3000
     });
+  }
+
+  openCommentsModal(task: Task): void {
+    this.selectedCommentsTask.set(task);
+    this.showCommentsModal.set(true);
+  }
+
+  closeCommentsModal(): void {
+    this.showCommentsModal.set(false);
+    this.selectedCommentsTask.set(null);
   }
 }

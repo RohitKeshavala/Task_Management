@@ -29,6 +29,14 @@ export interface TaskDependency {
   dependsOnTaskId: string;
 }
 
+export interface TaskComment {
+  id: string;
+  taskId: string;
+  author: string;
+  body: string;
+  createdAt: string;
+}
+
 export interface Task {
   id: string;
   projectId: string;
@@ -107,4 +115,9 @@ export const AddDependencySchema = z.object({
 }, {
   message: 'dependsOnTaskId is required',
   path: ['dependsOnTaskId'],
+});
+
+export const CreateCommentSchema = z.object({
+  author: z.string().trim().min(1, 'Author is required').max(80).default('Anonymous'),
+  body: z.string().trim().min(1, 'Comment body is required').max(1000),
 });

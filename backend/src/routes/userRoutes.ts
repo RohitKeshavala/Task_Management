@@ -20,7 +20,7 @@ userRouter.get('/', (req: Request, res: Response, next: NextFunction) => {
 userRouter.put('/:id/role', (req: Request, res: Response, next: NextFunction) => {
   try {
     const validated = UpdateUserRoleSchema.parse(req.body);
-    const updated = AuthService.updateUserRole(req.params.id, validated.role);
+    const updated = AuthService.updateUserRole(String(req.params.id), validated.role);
     res.json(updated);
   } catch (error) {
     next(error);
