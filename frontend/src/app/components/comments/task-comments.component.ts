@@ -105,7 +105,7 @@ export class TaskCommentsComponent {
   private removeCommentFromList(commentId: string): void {
     const updated = [...this.comments()];
     const idx = updated.findIndex((c) => c.id === commentId);
-    // INTENTIONAL BUG (MEDIUM - Logic Bug): when idx is -1, splice(-1, 1) deletes the last comment
+    if (idx === -1) return;
     updated.splice(idx, 1);
     this.comments.set(updated);
   }
