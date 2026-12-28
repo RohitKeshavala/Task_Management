@@ -211,8 +211,7 @@ taskRouter.post('/:id/comments', requireRole(['ADMIN', 'MEMBER']), (req: Request
 });
 
 // DELETE remove a comment from a task
-// INTENTIONAL BUG (HIGH - Authorization Bypass): missing requireRole(['ADMIN', 'MEMBER']) guard
-taskRouter.delete('/:id/comments/:commentId', (req: Request, res: Response, next: NextFunction) => {
+taskRouter.delete('/:id/comments/:commentId', requireRole(['ADMIN', 'MEMBER']), (req: Request, res: Response, next: NextFunction) => {
   try {
     const taskId = String(req.params.id);
     const commentId = String(req.params.commentId);
