@@ -32,6 +32,7 @@ export interface TaskDependency {
 export interface TaskComment {
   id: string;
   taskId: string;
+  authorId: string | null;
   author: string;
   body: string;
   createdAt: string;
@@ -118,6 +119,9 @@ export const AddDependencySchema = z.object({
 });
 
 export const CreateCommentSchema = z.object({
-  author: z.string().trim().min(1, 'Author is required').max(80).default('Anonymous'),
   body: z.string().trim().min(1, 'Comment body is required').max(1000),
+});
+
+export const CommentSearchQuerySchema = z.object({
+  q: z.string().trim().max(200, 'Search query must be 200 characters or fewer').optional(),
 });

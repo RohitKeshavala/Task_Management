@@ -34,7 +34,7 @@
         No comments yet. Start the discussion below.
       </div>
 
-      <article class="comment-item" *ngFor="let comment of comments()">
+      <article class="comment-item" *ngFor="let comment of comments(); trackBy: trackByCommentId">
         <div class="comment-meta">
           <span class="comment-author">{{ comment.author }}</span>
           <span class="comment-date">{{ comment.createdAt | date:'short' }}</span>

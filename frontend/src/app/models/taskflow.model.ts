@@ -46,13 +46,13 @@ export interface TaskDependency {
 export interface TaskComment {
   id: string;
   taskId: string;
+  authorId?: string | null;
   author: string;
   body: string;
   createdAt: string;
 }
 
 export interface CreateCommentDto {
-  author: string;
   body: string;
 }
 

@@ -390,10 +390,12 @@
                   🔗 {{ task.dependsOnTaskIds.length }} Prereqs
                 </button>
               </div>
-              <div class="task-card-actions" *ngIf="canMutateTasks()">
+              <div class="task-card-actions">
                 <button class="btn-card-dep" (click)="$event.stopPropagation(); openCommentsModal(task)" draggable="false" title="View & Add Comments">💬</button>
-                <button class="btn-card-dep" (click)="$event.stopPropagation(); openDependencyModal(task)" draggable="false" title="Manage Dependencies & Blockers">🔗</button>
-                <button class="btn-card-del" (click)="deleteTask(task.id)" draggable="false" title="Delete task">✕</button>
+                <ng-container *ngIf="canMutateTasks()">
+                  <button class="btn-card-dep" (click)="$event.stopPropagation(); openDependencyModal(task)" draggable="false" title="Manage Dependencies & Blockers">🔗</button>
+                  <button class="btn-card-del" (click)="deleteTask(task.id)" draggable="false" title="Delete task">✕</button>
+                </ng-container>
               </div>
             </div>
             <h4 class="task-title" [innerHTML]="highlightSearchMatch(task.title)"></h4>
@@ -479,10 +481,12 @@
                   🔗 {{ task.dependsOnTaskIds.length }} Prereqs
                 </button>
               </div>
-              <div class="task-card-actions" *ngIf="canMutateTasks()">
+              <div class="task-card-actions">
                 <button class="btn-card-dep" (click)="$event.stopPropagation(); openCommentsModal(task)" draggable="false" title="View & Add Comments">💬</button>
-                <button class="btn-card-dep" (click)="$event.stopPropagation(); openDependencyModal(task)" draggable="false" title="Manage Dependencies & Blockers">🔗</button>
-                <button class="btn-card-del" (click)="deleteTask(task.id)" draggable="false" title="Delete task">✕</button>
+                <ng-container *ngIf="canMutateTasks()">
+                  <button class="btn-card-dep" (click)="$event.stopPropagation(); openDependencyModal(task)" draggable="false" title="Manage Dependencies & Blockers">🔗</button>
+                  <button class="btn-card-del" (click)="deleteTask(task.id)" draggable="false" title="Delete task">✕</button>
+                </ng-container>
               </div>
             </div>
             <h4 class="task-title" [innerHTML]="highlightSearchMatch(task.title)"></h4>
@@ -568,10 +572,12 @@
                   🔗 {{ task.dependsOnTaskIds.length }} Prereqs
                 </button>
               </div>
-              <div class="task-card-actions" *ngIf="canMutateTasks()">
+              <div class="task-card-actions">
                 <button class="btn-card-dep" (click)="$event.stopPropagation(); openCommentsModal(task)" draggable="false" title="View & Add Comments">💬</button>
-                <button class="btn-card-dep" (click)="$event.stopPropagation(); openDependencyModal(task)" draggable="false" title="Manage Dependencies & Blockers">🔗</button>
-                <button class="btn-card-del" (click)="deleteTask(task.id)" draggable="false" title="Delete task">✕</button>
+                <ng-container *ngIf="canMutateTasks()">
+                  <button class="btn-card-dep" (click)="$event.stopPropagation(); openDependencyModal(task)" draggable="false" title="Manage Dependencies & Blockers">🔗</button>
+                  <button class="btn-card-del" (click)="deleteTask(task.id)" draggable="false" title="Delete task">✕</button>
+                </ng-container>
               </div>
             </div>
             <h4 class="task-title" [innerHTML]="highlightSearchMatch(task.title)"></h4>

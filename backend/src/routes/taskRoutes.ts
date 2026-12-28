@@ -3,7 +3,7 @@ import { TaskService } from '../services/taskService.js';
 import { TagService } from '../services/tagService.js';
 import { DependencyService } from '../services/dependencyService.js';
 import { CommentService } from '../services/commentService.js';
-import { AssociateTagSchema, AddDependencySchema } from '../types/index.js';
+import { AssociateTagSchema, AddDependencySchema, CommentSearchQuerySchema } from '../types/index.js';
 import { requireRole } from '../middleware/auth.js';
 
 export const taskRouter = Router();
@@ -191,8 +191,8 @@ taskRouter.get('/:id/blockers', (req: Request, res: Response, next: NextFunction
 taskRouter.get('/:id/comments', (req: Request, res: Response, next: NextFunction) => {
   try {
     const taskId = String(req.params.id);
-    const search = typeof req.query.q === 'string' ? req.query.q : undefined;
-    const comments = CommentService.getByTaskId(taskId, search);
+    const { q } = CommentSearchQuerySchema.parse(req.query);
+    const comments = CommentService.getByTaskId(taskId, q);
     res.json(comments);
   } catch (err) {
     next(err);
@@ -203,7 +203,10 @@ taskRouter.get('/:id/comments', (req: Request, res: Response, next: NextFunction
 taskRouter.post('/:id/comments', requireRole(['ADMIN', 'MEMBER']), (req: Request, res: Response, next: NextFunction) => {
   try {
     const taskId = String(req.params.id);
-    const created = CommentService.create(taskId, req.body);
+    const created = CommentService.create(taskId, req.body, {
+      userId: req.userId,
+      role: req.userRole,
+    });
     res.status(201).json(created);
   } catch (err) {
     next(err);
@@ -215,7 +218,10 @@ taskRouter.delete('/:id/comments/:commentId', requireRole(['ADMIN', 'MEMBER']), 
   try {
     const taskId = String(req.params.id);
     const commentId = String(req.params.commentId);
-    const deleted = CommentService.delete(taskId, commentId);
+    const deleted = CommentService.delete(taskId, commentId, {
+      userId: req.userId,
+      role: req.userRole,
+    });
     if (!deleted) {
       res.status(404).json({ error: `Comment with ID ${commentId} not found on task ${taskId}` });
       return;

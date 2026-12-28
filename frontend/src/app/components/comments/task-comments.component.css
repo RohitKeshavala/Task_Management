@@ -16,12 +16,12 @@
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
-  background: var(--bg-surface, #0f172a);
+  background: var(--surface-card, #182234);
   color: var(--text-primary, #f8fafc);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.2));
   border-radius: 14px;
   padding: 1.25rem;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-lg, 0 24px 60px rgba(0, 0, 0, 0.45));
 }
 
 .comments-modal-header {
@@ -40,22 +40,22 @@
 .comments-task-subtitle {
   margin: 0.2rem 0 0;
   font-size: 0.85rem;
-  color: var(--text-secondary, #94a3b8);
+  color: var(--text-muted, #94a3b8);
 }
 
 .btn-close-comments {
   background: transparent;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.25));
   color: var(--text-secondary, #cbd5e1);
   border-radius: 8px;
   width: 30px;
   height: 30px;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.1s ease;
+  transition: background var(--transition-fast, 0.15s ease), transform 0.1s ease;
 }
 
 .btn-close-comments:hover {
-  background: rgba(148, 163, 184, 0.12);
+  background: var(--surface-glass, rgba(148, 163, 184, 0.12));
 }
 
 .btn-close-comments:active {
@@ -70,10 +70,10 @@
 .comments-input,
 .comments-textarea {
   flex: 1;
-  background: rgba(15, 23, 42, 0.65);
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: var(--surface-subtle, rgba(15, 23, 42, 0.65));
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.25));
   border-radius: 8px;
-  color: inherit;
+  color: var(--text-primary, #f8fafc);
   padding: 0.55rem 0.75rem;
   font-size: 0.88rem;
   outline: none;
@@ -82,14 +82,14 @@
 
 .comments-input:focus,
 .comments-textarea:focus {
-  border-color: #6366f1;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+  border-color: var(--accent-primary, #6366f1);
+  box-shadow: 0 0 0 3px var(--accent-glow, rgba(99, 102, 241, 0.2));
 }
 
 .comments-error {
   background: rgba(239, 68, 68, 0.14);
   border: 1px solid rgba(239, 68, 68, 0.35);
-  color: #fca5a5;
+  color: var(--color-danger, #ef4444);
   border-radius: 8px;
   padding: 0.5rem 0.75rem;
   font-size: 0.84rem;
@@ -108,12 +108,12 @@
   text-align: center;
   padding: 1.5rem 0.5rem;
   font-size: 0.86rem;
-  color: var(--text-secondary, #94a3b8);
+  color: var(--text-muted, #94a3b8);
 }
 
 .comment-item {
-  background: rgba(30, 41, 59, 0.6);
-  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: var(--surface-subtle, rgba(30, 41, 59, 0.6));
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.14));
   border-radius: 10px;
   padding: 0.7rem 0.85rem;
   transition: transform 0.15s ease, border-color 0.15s ease;
@@ -121,7 +121,7 @@
 
 .comment-item:hover {
   transform: translateY(-2px);
-  border-color: rgba(148, 163, 184, 0.3);
+  border-color: var(--border-strong, rgba(148, 163, 184, 0.3));
 }
 
 .comment-meta {
@@ -129,7 +129,7 @@
   align-items: center;
   gap: 0.55rem;
   font-size: 0.78rem;
-  color: var(--text-secondary, #94a3b8);
+  color: var(--text-muted, #94a3b8);
   margin-bottom: 0.35rem;
 }
 
@@ -145,7 +145,7 @@
 .btn-comment-delete {
   background: transparent;
   border: none;
-  color: #f87171;
+  color: var(--color-danger, #ef4444);
   font-size: 0.76rem;
   cursor: pointer;
   padding: 0.15rem 0.35rem;
@@ -167,7 +167,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  border-top: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.16));
   padding-top: 0.75rem;
 }
 
@@ -183,7 +183,7 @@
 
 .btn-comments-primary {
   align-self: flex-end;
-  background: #6366f1;
+  background: var(--accent-primary, #6366f1);
   color: #ffffff;
   border: none;
 }
@@ -194,9 +194,9 @@
 }
 
 .btn-comments-secondary {
-  background: rgba(148, 163, 184, 0.14);
-  color: inherit;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: var(--surface-glass, rgba(148, 163, 184, 0.14));
+  color: var(--text-primary, #f8fafc);
+  border: 1px solid var(--border-default, rgba(148, 163, 184, 0.25));
 }
 
 .btn-comments-primary:active,

@@ -72,10 +72,12 @@ export function initDatabase(dbPath?: string): Database.Database {
     CREATE TABLE IF NOT EXISTS task_comments (
       id TEXT PRIMARY KEY,
       taskId TEXT NOT NULL,
+      authorId TEXT,
       author TEXT NOT NULL,
       body TEXT NOT NULL,
       createdAt TEXT NOT NULL,
-      FOREIGN KEY (taskId) REFERENCES tasks(id) ON DELETE CASCADE
+      FOREIGN KEY (taskId) REFERENCES tasks(id) ON DELETE CASCADE,
+      FOREIGN KEY (authorId) REFERENCES users(id) ON DELETE SET NULL
     );
 
     CREATE TABLE IF NOT EXISTS users (
@@ -98,6 +100,12 @@ export function initDatabase(dbPath?: string): Database.Database {
     CREATE INDEX IF NOT EXISTS idx_task_dependencies_dependsOnTaskId ON task_dependencies(dependsOnTaskId);
     CREATE INDEX IF NOT EXISTS idx_task_comments_taskId ON task_comments(taskId);
   `);
+
+  // Ensure task_comments has authorId column for existing databases
+  const commentColumns = db.prepare(`PRAGMA table_info(task_comments)`).all() as Array<{ name: string }>;
+  if (!commentColumns.some((col) => col.name === 'authorId')) {
+    db.exec(`ALTER TABLE task_comments ADD COLUMN authorId TEXT`);
+  }
 
   // Seed sample data if empty
   const projectCount = db.prepare('SELECT COUNT(*) as count FROM projects').get() as { count: number };
