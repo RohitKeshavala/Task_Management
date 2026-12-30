@@ -179,6 +179,86 @@ describe('TaskFlow API Integration Tests', () => {
         expect(res.body.error).toContain('Due date cannot be in the past');
       });
     });
+
+    describe('Duplicate Task API', () => {
+      it('should duplicate a task with copied fields and tags, reset status to TODO, and exclude dependencies', async () => {
+        const tagRes = await request(app).post('/api/tags').send({
+          name: 'DupTag',
+          color: '#3b82f6',
+        });
+        expect(tagRes.status).toBe(201);
+        const tagId = tagRes.body.id;
+
+        const prereqRes = await request(app).post('/api/tasks').send({
+          projectId: 'test-proj-1',
+          title: 'Prereq Task',
+          status: 'DONE',
+        });
+        expect(prereqRes.status).toBe(201);
+
+        const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+        const dueDate = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, '0')}-${String(future.getDate()).padStart(2, '0')}`;
+
+        const origRes = await request(app).post('/api/tasks').send({
+          projectId: 'test-proj-1',
+          title: 'Setup Backend',
+          description: 'Initialize Express API',
+          priority: 'HIGH',
+          status: 'DONE',
+          dueDate,
+          tagIds: [tagId],
+          dependsOnTaskIds: [prereqRes.body.id],
+        });
+        expect(origRes.status).toBe(201);
+
+        const dupRes = await request(app)
+          .post(`/api/tasks/${origRes.body.id}/duplicate`)
+          .set('x-user-role', 'MEMBER');
+
+        expect(dupRes.status).toBe(201);
+        expect(dupRes.body.id).not.toBe(origRes.body.id);
+        expect(dupRes.body.projectId).toBe(origRes.body.projectId);
+        expect(dupRes.body.title).toBe('Copy of Setup Backend');
+        expect(dupRes.body.description).toBe('Initialize Express API');
+        expect(dupRes.body.priority).toBe('HIGH');
+        expect(dupRes.body.dueDate).toBe(dueDate);
+        expect(dupRes.body.status).toBe('TODO');
+        expect(dupRes.body.tags).toHaveLength(1);
+        expect(dupRes.body.tags[0].id).toBe(tagId);
+        expect(dupRes.body.dependsOnTaskIds).toEqual([]);
+      });
+
+      it('should return 404 when duplicating a non-existent task', async () => {
+        const res = await request(app)
+          .post('/api/tasks/non-existent-task/duplicate')
+          .set('x-user-role', 'ADMIN');
+        expect(res.status).toBe(404);
+      });
+
+      it('should allow duplicating a task that has a past dueDate', async () => {
+        const createRes = await request(app).post('/api/tasks').send({
+          projectId: 'test-proj-1',
+          title: 'Overdue Task',
+          priority: 'LOW',
+          status: 'IN_PROGRESS',
+        });
+        expect(createRes.status).toBe(201);
+
+        const updateRes = await request(app).put(`/api/tasks/${createRes.body.id}`).send({
+          dueDate: '2020-01-15',
+        });
+        expect(updateRes.status).toBe(200);
+
+        const dupRes = await request(app)
+          .post(`/api/tasks/${createRes.body.id}/duplicate`)
+          .set('x-user-role', 'ADMIN');
+
+        expect(dupRes.status).toBe(201);
+        expect(dupRes.body.title).toBe('Copy of Overdue Task');
+        expect(dupRes.body.dueDate).toBe('2020-01-15');
+        expect(dupRes.body.status).toBe('TODO');
+      });
+    });
   });
 });
 

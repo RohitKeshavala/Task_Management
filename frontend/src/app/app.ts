@@ -1197,6 +1197,53 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
+  duplicateTask(task: Task): void {
+    if (!this.canMutateTasks()) {
+      this.showNotification({
+        type: 'warning',
+        title: 'Read-Only Mode',
+        message: 'VIEWER role cannot duplicate tasks.',
+        badgeText: 'RESTRICTION',
+        icon: '👁️',
+        durationMs: 3000,
+      });
+      return;
+    }
+
+    this.service.duplicateTask(task.id).subscribe({
+      next: (duplicated) => {
+        const activeTag = this.selectedTagFilter();
+        const activePriority = this.selectedPriorityFilter();
+        const matchesTag = !activeTag || duplicated.tags?.some(t => t.id === activeTag);
+        const matchesPriority = !activePriority || duplicated.priority === activePriority;
+
+        if (matchesTag && matchesPriority) {
+          this.tasks.update(list => [duplicated, ...list]);
+        } else {
+          this.selectedTagFilter.set('');
+          this.selectedPriorityFilter.set('');
+          this.loadTasks();
+        }
+
+        this.showNotification({
+          type: 'success',
+          title: 'Task Duplicated',
+          message: `Created "${duplicated.title}" in TO DO.`,
+          icon: '✓',
+          durationMs: 3500,
+        });
+      },
+      error: (err) => {
+        this.showNotification({
+          type: 'danger',
+          title: 'Duplication Failed',
+          message: 'Failed to duplicate task: ' + (err.error?.error || err.message),
+          durationMs: 5000,
+        });
+      }
+    });
+  }
+
   deleteTask(id: string): void {
     const task = this.tasks().find(t => t.id === id);
     if (task) {

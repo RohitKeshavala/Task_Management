@@ -1389,4 +1389,67 @@ describe('App Component', () => {
       expect(fixture.nativeElement.querySelector('.btn-action')).toBeNull();
     });
   });
+
+  describe('Duplicate Task Functionality', () => {
+    beforeEach(() => {
+      app.projects.set([sampleProject]);
+      app.selectedProjectId.set(sampleProject.id);
+      app.tasks.set([sampleTodoTask, sampleProgressTask, sampleDoneTask]);
+      fixture.detectChanges();
+    });
+
+    it('should render duplicate button for ADMIN and MEMBER, and hide it for VIEWER', () => {
+      app.onRoleChange('ADMIN');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('.btn-card-dup').length).toBe(3);
+
+      app.onRoleChange('MEMBER');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('.btn-card-dup').length).toBe(3);
+
+      app.onRoleChange('VIEWER');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('.btn-card-dup').length).toBe(0);
+    });
+
+    it('should duplicate a task, add it to TODO column, and show a success notification', () => {
+      const duplicated: Task = {
+        ...sampleDoneTask,
+        id: 'task-dup-1',
+        title: `Copy of ${sampleDoneTask.title}`,
+        status: 'TODO',
+        dependsOnTaskIds: [],
+      };
+      spyOn(service, 'duplicateTask').and.returnValue(of(duplicated));
+
+      app.duplicateTask(sampleDoneTask);
+
+      expect(service.duplicateTask).toHaveBeenCalledWith(sampleDoneTask.id);
+      expect(app.todoTasks().some(t => t.id === duplicated.id && t.title === 'Copy of Write Docs')).toBe(true);
+      expect(app.activeNotification()?.type).toBe('success');
+      expect(app.activeNotification()?.title).toBe('Task Duplicated');
+    });
+
+    it('should guard duplicateTask when role is VIEWER', () => {
+      spyOn(service, 'duplicateTask');
+      app.onRoleChange('VIEWER');
+
+      app.duplicateTask(sampleTodoTask);
+
+      expect(service.duplicateTask).not.toHaveBeenCalled();
+      expect(app.activeNotification()?.title).toBe('Read-Only Mode');
+    });
+
+    it('should show error notification if duplication fails', () => {
+      spyOn(service, 'duplicateTask').and.returnValue(throwError(() => ({
+        error: { error: 'Forbidden' }
+      })));
+
+      app.duplicateTask(sampleTodoTask);
+
+      expect(app.activeNotification()?.type).toBe('danger');
+      expect(app.activeNotification()?.title).toBe('Duplication Failed');
+      expect(app.activeNotification()?.message).toContain('Forbidden');
+    });
+  });
 });

@@ -247,6 +247,62 @@ export class TaskService {
     return updated;
   }
 
+  static duplicate(id: string): Task | null {
+    const existing = this.getById(id);
+    if (!existing) return null;
+
+    const db = getDatabase();
+    const now = new Date().toISOString();
+    const newId = `task-${randomUUID().slice(0, 8)}`;
+    const duplicatedTitle = `Copy of ${existing.title}`.slice(0, 200);
+
+    const duplicated: Task = {
+      id: newId,
+      projectId: existing.projectId,
+      title: duplicatedTitle,
+      description: existing.description,
+      priority: existing.priority,
+      status: 'TODO',
+      dueDate: existing.dueDate ?? null,
+      createdAt: now,
+      updatedAt: now,
+      dependsOnTaskIds: [],
+    };
+
+    const duplicateTx = db.transaction(() => {
+      db.prepare(`
+        INSERT INTO tasks (id, projectId, title, description, priority, status, dueDate, createdAt, updatedAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        duplicated.id,
+        duplicated.projectId,
+        duplicated.title,
+        duplicated.description,
+        duplicated.priority,
+        duplicated.status,
+        duplicated.dueDate,
+        duplicated.createdAt,
+        duplicated.updatedAt
+      );
+
+      if (existing.tags && existing.tags.length > 0) {
+        const insertTaskTag = db.prepare(`
+          INSERT OR IGNORE INTO task_tags (taskId, tagId)
+          VALUES (?, ?)
+        `);
+        for (const tag of existing.tags) {
+          insertTaskTag.run(duplicated.id, tag.id);
+        }
+      }
+    });
+
+    duplicateTx();
+
+    duplicated.tags = TagService.getTagsForTask(duplicated.id);
+    duplicated.dependsOnTaskIds = [];
+    return duplicated;
+  }
+
   static delete(id: string): boolean {
     const db = getDatabase();
     const result = db.prepare('DELETE FROM tasks WHERE id = ?').run(id);

@@ -196,6 +196,10 @@ export class TaskFlowService {
     return this.http.put<Task>(`${this.apiUrl}/tasks/${id}`, data);
   }
 
+  duplicateTask(id: string): Observable<Task> {
+    return this.http.post<Task>(`${this.apiUrl}/tasks/${id}/duplicate`, {});
+  }
+
   deleteTask(id: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/tasks/${id}`);
   }

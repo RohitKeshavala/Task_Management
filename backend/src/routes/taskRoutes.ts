@@ -52,6 +52,21 @@ taskRouter.post('/', requireRole(['ADMIN', 'MEMBER']), (req: Request, res: Respo
   }
 });
 
+// POST duplicate task
+taskRouter.post('/:id/duplicate', requireRole(['ADMIN', 'MEMBER']), (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = String(req.params.id);
+    const duplicated = TaskService.duplicate(id);
+    if (!duplicated) {
+      res.status(404).json({ error: `Task with ID ${id} not found` });
+      return;
+    }
+    res.status(201).json(duplicated);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // PUT update task
 taskRouter.put('/:id', requireRole(['ADMIN', 'MEMBER']), (req: Request, res: Response, next: NextFunction) => {
   try {
