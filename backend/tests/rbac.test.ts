@@ -269,6 +269,12 @@ describe('Role-Based Access Control (RBAC) Integration Tests', () => {
         .delete('/api/tasks/test-task-1')
         .set('x-user-role', 'VIEWER');
       expect(delRes.status).toBe(403);
+
+      const dupRes = await request(app)
+        .post('/api/tasks/test-task-1/duplicate')
+        .set('x-user-role', 'VIEWER');
+      expect(dupRes.status).toBe(403);
+      expect(dupRes.body.error).toBe('Forbidden');
     });
 
     it('should block VIEWER from mutating tags (POST, DELETE)', async () => {
